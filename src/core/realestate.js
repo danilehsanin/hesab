@@ -50,10 +50,10 @@ export const COST_CATEGORIES = {
   permit: 'پروانه و عوارض', design: 'طراحی و نظارت', construction: 'پیمانکار و ساخت', materials: 'مصالح',
   labor: 'دستمزد', utilities: 'انشعابات', legal: 'دفترخانه و حقوقی', marketing: 'فروش و مشاور املاک', other: 'سایر',
   // dealer-era categories (shown first in the UI)
-  tax: 'مالیات و عوارض', transferFee: 'کمیسیون و هزینه‌ی خرید/فروش', holding: 'نگهداری (قبض، شارژ، نگهبان)', interest: 'سود وام و هزینه‌ی پول', repair: 'تعمیر و بازسازی', ad: 'تبلیغ و رفت‌وآمد', overhead: 'بالاسری (دفتر، حقوق، سهم هزینه‌ی ثابت)',
+  tax: 'مالیات و عوارض', transferFee: 'هزینه‌ی انتقال سند و دفترخانه', holding: 'نگهداری (قبض، شارژ، نگهبان)', interest: 'سود وام و هزینه‌ی پول', repair: 'تعمیر و بازسازی', ad: 'تبلیغ و رفت‌وآمد', overhead: 'بالاسری (دفتر، حقوق)', buyCommission: 'کمیسیون مشاور املاک (خرید)', sellCommission: 'کمیسیون مشاور املاک (فروش)',
 };
-export const DEAL_COST_CATEGORIES = ['transferFee', 'tax', 'legal', 'repair', 'holding', 'interest', 'overhead', 'ad', 'other'];
-export const BROKERAGE_COST_CATEGORIES = ['ad', 'legal', 'overhead', 'other'];
+export const DEAL_COST_CATEGORIES = ['buyCommission', 'sellCommission', 'transferFee', 'tax', 'repair', 'holding', 'interest', 'ad', 'other'];
+export const BROKERAGE_COST_CATEGORIES = ['ad', 'legal', 'other'];
 
 export const BP = 10_000;
 /** Split `total` between partners by share; the last one takes the rounding remainder. */
@@ -201,6 +201,7 @@ export function projectSummary(snap, projectId, date = '9999-12-31') {
 
   return {
     project: p, currency: p.currency,
+    commissionPaid: (costByCategory.buyCommission || 0) + (costByCategory.sellCommission || 0),
     purchase, costs, totalCost, costByCategory, sales, otherIncome, contributions, distributions,
     cash, buyerOwed, remainingValue, soldPrice, realizedProfit, projectedProfit, equity,
     dealType: 'capital', done, roi, days, annualized, firstBuy,
