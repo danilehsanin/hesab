@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>حساب</title>
+<meta name="description" content="مدیریت مالی شخصی: نقدینگی، خالص دارایی، طلب و بدهی. آفلاین و رمزگذاری‌شده.">
+<meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#090C12" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="حساب">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<link rel="preload" href="assets/fonts/Vazirmatn-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="src/ui/styles/app.css">
+<style>
+  :root { color-scheme: light dark; }
+  body { background: #F6F4EF; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body { background: #090C12; } }
+  :root[data-theme="dark"] body { background: #090C12; }
+  .boot { min-height: 100dvh; display: grid; place-items: center; }
+  .boot i { width: 56px; height: 56px; border-radius: 18px; background: #15213A; display: block; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .5; transform: scale(.94); } }
+</style>
+</head>
+<body>
+<div id="app"><div class="boot" aria-label="در حال بارگذاری"><i></i></div></div>
+<noscript>برای اجرای «حساب» جاوااسکریپت لازم است.</noscript>
+<script type="module" src="src/ui/app.js"></script>
+</body>
+</html>

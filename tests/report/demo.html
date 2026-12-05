@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Report preview</title>
+<link rel="stylesheet" href="../../src/ui/styles/app.css">
+<style>
+@font-face{font-family:Vazirmatn;src:url(../../assets/fonts/Vazirmatn-var.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark}
+body{margin:0;font-family:Vazirmatn,system-ui,sans-serif;padding:12px 16px}
+</style></head>
+<body><main id="app"></main>
+<script type="module">
+import { reportScreen } from '../../src/report/screen.js';
+import { demoStore } from './demo-data.js';
+const q = new URLSearchParams(location.search);
+const store = q.has('empty') ? { snapshot: () => ({ transactions: [], accounts: [], rates: [] }), subscribe: () => () => {} } : demoStore();
+reportScreen.render(document.getElementById('app'), { store, navigate: () => {} });
+</script></body></html>

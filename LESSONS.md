@@ -1,0 +1,13 @@
+# LESSONS.md
+- 2026-12-04: این محیط نمی‌تواند ریپوی GitHub بسازد (فقط ریپوهای موجود قابل اتصال‌اند). ساخت ریپو را باید دانیل یا هماهنگ‌کننده انجام دهد.
+- 2026-12-04: Artifact در claude.ai: Service Worker و دانلود فایل کار نمی‌کند؛ از ایران بدون VPN باز نمی‌شود. برای بکاپ از کپی متن یا قابلیت ذخیره‌ی فایل استفاده کن.
+- 2026-12-04: `node --test tests/` در Node 22 کار نمی‌کند؛ از `npm test` (glob) استفاده کن.
+- 2026-12-04: در دسترس بودن از ایران: بررسی میدانی 2026-11-06 پروژه‌ی iran-ready (github.com باز، Vercel/Netlify ریسک تحریم حساب، Google Fonts ناپایدار). github.io مستقیم تست نشده؛ بعد از دیپلوی v2 با اینترنت ایران بدون VPN تست شود.
+- 2026-12-04: بکاپ با کلید داده (wrap‌شده با PIN) ساده‌تر از کلید تازه از PIN است: خروجی بدون پرسیدن PIN، و بازگردانی روی دستگاه تازه همان PIN را فعال می‌کند. برای تست، PBKDF2 را با `iterations: 1000` بساز (`createStore({iterations})`)؛ در Chromium دسکتاپ ۳۱۰ هزار تکرار حدود ۵۰ میلی‌ثانیه است.
+- 2026-12-04: تست IndexedDB واقعی بدون وابستگی: Playwright + سرور http کوچک روی پوشه‌ی پروژه (Node fake-indexeddb لازم نیست؛ store با `createMemoryBackend` در `npm test` تست می‌شود).
+- 2026-12-04: Web Crypto فقط در https کار می‌کند؛ تست مرورگر با Playwright را روی https://app.test با page.route (بدون سرور محلی) اجرا کن. اجرای سرور محلی (python http.server) در این محیط مسدود شد.
+- 2026-12-04: Artifact هر fetch به دامنه‌ی دیگر را بی‌صدا مسدود می‌کند. برای داده‌ی بیرونی: کار زمان‌بندی‌شده داده را با ArtifactData در db خود Artifact می‌نویسد و صفحه با `claude.use('db')` می‌خواند. republish بدون `capabilities` = حفظ آن‌ها.
+- 2026-12-04: کار زمان‌بندی‌شده‌ای که هر بار thread تازه می‌سازد را نمی‌شود با fire_trigger دستی اجرا کرد؛ اولین اجرا را در زمان خودش چک کن.
+- 2026-12-04: کانتینر ابری به tgju/bonbast/navasan دسترسی ندارد (proxy)، ولی raw.githubusercontent.com باز است.
+- 2026-12-05: تست مرورگر با Playwright: `serviceWorkers: 'block'` بگذار وگرنه ثبت sw.js با page.route خطای «fetching the script» می‌دهد (خطای اپ نیست). Playwright در `/opt/node-tools/node_modules/playwright` و Chrome در `/usr/bin/google-chrome` است؛ قفل را با فشردن کلیدهای صفحه‌کلید باز کن و داده‌ی تست را با `import('/src/core/store.js')` داخل صفحه بریز.
+- 2026-12-05: سود/بازده پرتفوی را از انتقال‌های موجود بخوان (Valuation + transfer) نه جدول جدا؛ ورودی دوباره نمی‌خواهد و مهاجرتی لازم نیست. برای هر republish فقط فایل‌های تغییرکرده را با publish_files بفرست (capabilities دست‌نخورده می‌ماند)؛ قبلش sha فایل‌های مشترک را با نسخه‌ی زنده مقایسه کن.
