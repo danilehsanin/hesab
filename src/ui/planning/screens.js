@@ -511,6 +511,20 @@ function renderAnnual(c, ctx, year, years, setYear, cleanups) {
   listBlock('برداشت و درآمد از هر منبع', r.bySource);
   listBlock('خرج بر اساس دسته', r.byCategory);
 
+  const brk = Object.entries(r.brokerage?.currencies || {});
+  if (brk.length) {
+    c.append(h('div', { class: 'section-title' }, 'درآمد کمیسیون (واسطه‌گری)'));
+    c.append(h('div', { class: 'card flat' }, brk.map(([cur, v]) => h('div', { style: { marginBottom: '8px' } },
+      h('div', { class: 'kv' }, h('span', null, 'دریافت‌شده در این بازه'), h('b', { class: 'num sens' }, money(v.received, cur, ctx.customCurrencies()))),
+      v.outstanding > 0 && h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'هنوز نیامده'), h('b', { class: 'num sens' }, money(v.outstanding, cur, ctx.customCurrencies())))))));
+  }
+  if (r.dealProfit?.length) {
+    c.append(h('div', { class: 'section-title' }, 'سود فایل‌های فروخته‌شده (سهم من)'));
+    c.append(h('div', { class: 'list' }, r.dealProfit.map((x) => h('button', { class: 'row', onclick: () => ctx.navigate('estate/' + x.projectId) },
+      h('div', { class: 'ico gold' }, icon('property')),
+      h('div', { class: 'main' }, h('div', { class: 't' }, x.name), h('div', { class: 's' }, [x.days != null && `${x.days} روز نگهداری`, x.annualized != null && 'بازده سالانه ' + pct(x.annualized)].filter(Boolean).join(' · '))),
+      h('div', { class: 'end' }, h('div', { class: 'amt num sens ' + (x.profit < 0 ? 'neg' : 'pos') }, signedCompact(x.profit)))))));
+  }
   if (r.realEstate.length) {
     c.append(h('div', { class: 'section-title' }, 'بازده املاک (سهم من)'));
     c.append(h('div', { class: 'list' }, r.realEstate.map((x) => h('button', { class: 'row', onclick: () => ctx.navigate('estate/' + x.projectId) },

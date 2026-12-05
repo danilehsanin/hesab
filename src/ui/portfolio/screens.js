@@ -365,12 +365,13 @@ function renderCashflow(c, ctx, cleanups) {
     if (pr.archived) continue;
     try {
       const s = projectSummary(snap, pr.id);
-      const mine = Math.round(s.buyerOwed * s.myShare);
-      if (mine > 0 && !items.some((i) => i.projectId === pr.id && i.kind === 'sale')) hints.push({ pr, mine, cur: pr.currency });
+      const brk = s.dealType === 'brokerage';
+      const mine = brk ? s.outstanding : Math.round(s.buyerOwed * s.myShare);
+      if (mine > 0 && !items.some((i) => i.projectId === pr.id && i.kind === 'sale')) hints.push({ pr, mine, cur: pr.currency, brk });
     } catch { /* ignore */ }
   }
-  for (const hnt of hints) c.append(h('button', { class: 'pf-warn soft', style: { width: '100%', textAlign: 'start' }, onclick: () => cfSheet(ctx, null, { title: 'دریافت از خریداران ' + hnt.pr.name, kind: 'sale', direction: 'in', amount: hnt.mine, currency: hnt.cur, projectId: hnt.pr.id }) },
-    icon('property'), h('div', null, h('b', null, hnt.pr.name + ': '), 'خریداران هنوز ' + money(hnt.mine, hnt.cur, ctx.customCurrencies()) + ' (سهم تو) بدهکارند. زمان دریافتش را ثبت کن.')));
+  for (const hnt of hints) c.append(h('button', { class: 'pf-warn soft', style: { width: '100%', textAlign: 'start' }, onclick: () => cfSheet(ctx, null, { title: (hnt.brk ? 'دریافت کمیسیون ' : 'دریافت از خریداران ') + hnt.pr.name, kind: 'sale', direction: 'in', amount: hnt.mine, currency: hnt.cur, projectId: hnt.pr.id }) },
+    icon('property'), h('div', null, h('b', null, hnt.pr.name + ': '), (hnt.brk ? 'کمیسیون ' + money(hnt.mine, hnt.cur, ctx.customCurrencies()) + ' (سهم تو) هنوز نیامده. زمان دریافتش را ثبت کن.' : 'خریداران هنوز ' + money(hnt.mine, hnt.cur, ctx.customCurrencies()) + ' (سهم تو) بدهکارند. زمان دریافتش را ثبت کن.'))));
 }
 
 function floorSheet(ctx, cur) {

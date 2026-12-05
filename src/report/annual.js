@@ -4,7 +4,7 @@
 import { monthlyReport } from './monthly.js';
 import { netWorth } from '../core/ledger.js';
 import { jalaliToIso, monthRange, addDays, isoToJalali } from '../core/jalali.js';
-import { projectSummary } from '../core/realestate.js';
+import { projectSummary, commissionIncome, dealTypeOf } from '../core/realestate.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const growthPct = (a, b) => (a != null && b != null && a > 0 ? (b - a) / a : null);
@@ -16,7 +16,9 @@ const growthPct = (a, b) => (a != null && b != null && a > 0 ? (b - a) / a : nul
  *   incomeToman, expenseToman, net, savingsRate,
  *   bySource:[{sourceId,name,toman,share}], byCategory:[{categoryId,name,toman,share}],
  *   months:[{monthKey, incomeToman, expenseToman, net, netWorth}],
- *   realEstate:[{projectId,name,currency,startEquity,endEquity,contributed,received,gain,returnPct}],
+ *   realEstate:[{projectId,name,currency,startEquity,endEquity,contributed,received,gain,returnPct}],   // capital deals
+ *   brokerage:{ currencies:{[cur]:{received,byMonth:{'1405-09':n},outstanding}}, deals:n },  // commission income + still owed
+ *   dealProfit:[{projectId,name,currency,profit,days,annualized}],  // capital deals sold this period: my realized profit
  *   missingCurrencies:string[]}}
  */
 export function annualReport(snap, year, today) {
@@ -56,6 +58,8 @@ export function annualReport(snap, year, today) {
     byCategory: share([...cat.values()], expense),
     months,
     realEstate: realEstateYear(snap, before, asOf),
+    brokerage: brokerageYear(snap, before, asOf),
+    dealProfit: soldDealsYear(snap, before, asOf),
     missingCurrencies: [...missing],
   };
 }
@@ -86,6 +90,36 @@ export function realEstateYear(snap, from, to) {
       contributed, received, gain, returnPct: base > 0 ? gain / base : null });
   }
   return out.sort((a, b) => b.gain - a.gain);
+}
+
+/** Commission I received in (from, to] per currency and Jalali month, plus commission still owed to me at `to`. */
+export function brokerageYear(snap, from, to) {
+  const ci = commissionIncome(snap, from, to);
+  const currencies = {};
+  for (const [cur, v] of Object.entries(ci.byCurrency)) {
+    const byMonth = {};
+    for (const e of v.entries) { const j = isoToJalali(e.date); const k = `${j.jy}-${pad(j.jm)}`; byMonth[k] = (byMonth[k] || 0) + e.amount; }
+    currencies[cur] = { received: v.total, byMonth, outstanding: 0 };
+  }
+  for (const p of snap.reProjects || []) {
+    if (p.archived || dealTypeOf(p) !== 'brokerage') continue;
+    const s = projectSummary(snap, p.id, to);
+    if (s.outstanding > 0) (currencies[p.currency] ||= { received: 0, byMonth: {}, outstanding: 0 }).outstanding += s.outstanding;
+  }
+  return { currencies, deals: ci.deals };
+}
+
+/** Capital deals whose sale date falls in (from, to]: my share of realized profit, holding days, annualized return. */
+export function soldDealsYear(snap, from, to) {
+  const out = [];
+  for (const p of snap.reProjects || []) {
+    if (p.archived || dealTypeOf(p) !== 'capital' || !(p.status === 'sold' || p.status === 'done')) continue;
+    const sd = p.saleDate || (snap.reEntries || []).filter((e) => e.projectId === p.id && e.type === 'sale').map((e) => e.date).sort().pop();
+    if (!sd || sd <= from || sd > to) continue;
+    const s = projectSummary(snap, p.id, to);
+    out.push({ projectId: p.id, name: p.name, currency: p.currency, profit: s.myProfit, days: s.days, annualized: s.annualized });
+  }
+  return out.sort((a, b) => b.profit - a.profit);
 }
 
 /** Jalali years that have any posted transaction or valuation, newest first (always includes the current year). */
