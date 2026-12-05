@@ -192,3 +192,17 @@ test('agent commission paid on buy and sell counts in cost, profit and commissio
   assert.equal(s.totalCost, 2200);
   assert.equal(s.realizedProfit, 400);
 });
+
+test('restore: a soft-deleted account/deal comes back; archivedItems lists it', async () => {
+  const { createStore } = await import('../../src/core/store.js');
+  const { createMemoryBackend } = await import('../../src/core/db.js');
+  const { restoreArchived, archivedItems } = await import('../../src/core/restore.js');
+  const S = createStore({ backend: createMemoryBackend(), iterations: 1000 });
+  await S.setupPin('123456');
+  const a = await S.createAccount({ name: 'طلا', kind: 'gold', currency: 'IRT' }, 100, '2026-12-01');
+  await S.remove('accounts', a.id);
+  assert.equal(S.list('accounts').length, 0);
+  assert.equal(archivedItems(S)[0].name, 'طلا');
+  await restoreArchived(S, 'accounts', a.id);
+  assert.equal(S.list('accounts').length, 1); assert.equal(archivedItems(S).length, 0);
+});

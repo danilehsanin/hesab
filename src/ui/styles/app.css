@@ -57,6 +57,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .muted { color: var(--ink-2); } .faint { color: var(--ink-3); }
 .pos { color: var(--pos); } .neg { color: var(--neg); }
 .hidden { display: none !important; }
+[hidden] { display: none !important; }
 
 /* ---------- App shell ---------- */
 #app { min-height: 100dvh; }

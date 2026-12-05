@@ -13,6 +13,8 @@ import {
   DEAL_COST_CATEGORIES, BROKERAGE_COST_CATEGORIES, CAPITAL_ENTRY_TYPES, BROKERAGE_ENTRY_TYPES, dealTypeOf,
   pctToBp, newPartnerId, splitByShare, BP,
 } from '../../core/realestate.js';
+import { registryOf, SELF_ID, officeLedger } from '../../core/office.js';
+import { restoreArchived } from '../../core/restore.js';
 
 const CSS = `
 .re-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
@@ -64,6 +66,7 @@ export const realEstateScreen = {
   id: 'estate', title: 'املاک',
   render(c, ctx) {
     injectCss();
+    if (ctx.param === 'office') return renderOffice(c, ctx);
     if (ctx.param) return renderProject(c, ctx, ctx.param);
     return renderList(c, ctx);
   },
@@ -96,6 +99,8 @@ function renderList(c, ctx) {
       irt.commissionOutstanding > 0 && h('span', null, 'کمیسیون در راه', h('b', { class: 'num sens' }, short(irt.commissionOutstanding, 'IRT', ctx))),
       irt.commissionForecast > 0 && h('span', null, 'در مذاکره', h('b', { class: 'num sens' }, short(irt.commissionForecast, 'IRT', ctx))))));
 
+  if (items.some((s) => s.partners.length > 1 || !s.me)) c.append(h('div', { class: 'list', style: { marginBottom: '14px' } }, h('button', { class: 'row', onclick: () => ctx.navigate('estate/office') }, h('div', { class: 'ico' }, icon('people')),
+    h('div', { class: 'main' }, h('div', { class: 't' }, 'حساب دفتر و شرکا'), h('div', { class: 's' }, 'چه کسی چقدر پرداخت کرده، سهم سود، تسویه بین شرکا')), icon('chevron'))));
   const addBtn = h('button', { class: 'btn primary block', style: { margin: '0 0 14px' }, onclick: () => projectSheet(ctx) }, icon('plus'), 'ملک یا فایل جدید');
   c.append(addBtn);
   const groups = [['active', items.filter((s) => !s.done)], ['done', items.filter((s) => s.done)]];
@@ -145,7 +150,7 @@ function renderBrokerage(c, ctx, p) {
     h('div', { class: 'row2' }, h('span', null, 'دریافت‌شده', h('b', { class: 'num sens' }, short(s.received, cur, ctx))),
       h('span', null, 'خالص (بعد از هزینه)', h('b', { class: 'num sens' }, signed(s.net, cur, ctx))))));
   c.append(h('div', { class: 'field' }, h('span', { class: 'label' }, 'وضعیت فایل'),
-    chips(Object.entries(BROKERAGE_STATUS).map(([id, label]) => ({ id, label })), p.status, async (v) => {
+    chips(Object.entries(BROKERAGE_STATUS).map(([id, label]) => ({ id, label })), BROKERAGE_STATUS[p.status] ? p.status : (p.status === 'cancelled' ? 'closed' : 'contract'), async (v) => {
       try { await ctx.store.put('reProjects', { id: p.id, status: v }); toast('وضعیت: ' + BROKERAGE_STATUS[v]); } catch (e) { toast(e.message); }
     }, { wrap: true })));
   c.append(h('div', { class: 'btn-row', style: { marginBottom: '14px' } },
@@ -172,8 +177,8 @@ function renderCapital(c, ctx, p) {
   const sold = s.done;
   c.append(h('div', { class: 're-hero' },
     h('div', { class: 'label' }, [PROJECT_STATUS[p.status], p.location].filter(Boolean).join(' · ')),
-    h('div', { class: 'label', style: { marginTop: '10px' } }, sold ? (s.buyerOwed ? 'مانده‌ی خریدار' : 'سود سهم من') : hasPartners ? `ارزش سهم من (${pctText(s.myShare)})` : 'ارزش فعلی سهم من'),
-    h('div', { class: 'big num sens' }, short(sold ? (s.buyerOwed ? s.buyerOwed : s.myProfit) : s.myEquity, cur, ctx)),
+    h('div', { class: 'label', style: { marginTop: '10px' } }, !s.me ? 'ارزش کل فایل (دفتر؛ من سهمی ندارم)' : sold ? (s.buyerOwed ? 'مانده‌ی خریدار' : 'سود سهم من') : hasPartners ? `ارزش سهم من (${pctText(s.myShare)})` : 'ارزش فعلی سهم من'),
+    h('div', { class: 'big num sens' }, short(!s.me ? s.equity : sold ? (s.buyerOwed ? s.buyerOwed : s.myProfit) : s.myEquity, cur, ctx)),
     h('div', { class: 'row2' },
       h('span', null, 'سود پیش‌بینی' + (hasPartners ? ' سهم من' : ''), h('b', { class: 'num sens' }, signed(s.myProfit, cur, ctx))),
       s.roi != null && h('span', null, 'بازده', h('b', { class: 'num' }, (s.roi < 0 ? '−' : '') + pctText(Math.abs(s.roi)))),
@@ -183,11 +188,6 @@ function renderCapital(c, ctx, p) {
     h('button', { class: 'btn dark', onclick: () => entrySheet(ctx, p) }, icon('plus'), 'ثبت ردیف'),
     sold ? h('button', { class: 'btn', onclick: () => sellSheet(ctx, p) }, 'ویرایش فروش')
       : h('button', { class: 'btn', onclick: () => sellSheet(ctx, p) }, 'فروختم')));
-  if (!sold) c.append(h('div', { class: 'field' }, h('span', { class: 'label' }, 'وضعیت فایل'),
-    chips(Object.entries(CAPITAL_STATUS).filter(([k]) => k !== 'sold').map(([id, label]) => ({ id, label })), CAPITAL_STATUS[p.status] ? p.status : 'holding', async (v) => {
-      try { await ctx.store.put('reProjects', { id: p.id, status: v }); toast('وضعیت: ' + CAPITAL_STATUS[v]); } catch (e) { toast(e.message); }
-    }, { wrap: true })));
-
   c.append(h('div', { class: 're-stats' },
     stat('سرمایه‌ی درگیر من', short(s.myCapitalTied, cur, ctx), 'آورده منهای برداشت'),
     stat('تمام‌شده‌ی کل', short(s.totalCost, cur, ctx), s.purchase ? 'خرید ' + short(s.purchase, cur, ctx) + ' + هزینه ' + short(s.costs, cur, ctx) : null),
@@ -207,8 +207,10 @@ function renderCapital(c, ctx, p) {
       h('div', { class: 're-bar' }, h('i', { style: { width: Math.round((v / (s.totalCost || 1)) * 100) + '%' } }))))));
   }
 
+  if (!hasPartners) c.append(h('div', { class: 'section-title' }, h('span', null, 'شرکا'), h('button', { class: 'link', onclick: () => projectSheet(ctx, p) }, 'تغییر شرکا')),
+    h('div', { class: 'card flat' }, h('div', { class: 'kv' }, h('span', null, s.me ? 'فقط خودم' : (s.partners[0]?.name || '—')), h('b', null, '۱۰۰٪'))));
   if (hasPartners) {
-    c.append(h('div', { class: 'section-title' }, 'شرکا: سهم و سود هر کدام'));
+    c.append(h('div', { class: 'section-title' }, h('span', null, 'شرکا: سهم و سود هر کدام'), h('button', { class: 'link', onclick: () => projectSheet(ctx, p) }, 'تغییر')));
     c.append(h('div', { class: 'list' }, s.partners.map((pt) => h('div', { class: 'row', style: { alignItems: 'flex-start' } },
       h('div', { class: 'ico' }, icon('people')),
       h('div', { class: 'main' }, h('div', { class: 't' }, pt.name + (pt.self && pt.name !== 'خودم' ? ' (من)' : '') + ' · ' + pctText(pt.share)),
@@ -268,30 +270,33 @@ function entryActions(ctx, p, e) {
 }
 
 // ---------------- sheets ----------------
-function partnersEditor(p, label, selfDefaultBp) {
-  let partners = (p?.partners || []).length > 1 ? p.partners.map((x) => ({ ...x })) : [];
-  let shared = partners.length > 1;
+/** Partners picker backed by the office registry (names only, in settings). Returns {box, get()}. */
+function partnersPicker(ctx, p) {
+  const reg = registryOf(ctx.settings()).map((x) => ({ ...x }));
+  for (const x of p?.partners || []) if (!reg.some((r) => r.id === x.id)) reg.push({ id: x.id, name: x.name, self: !!x.self });
+  const sel = new Map((p?.partners?.length ? p.partners : [{ id: SELF_ID, shareBp: BP }]).map((x) => [x.id, x.shareBp]));
   const box = h('div');
   const paint = () => {
     box.replaceChildren();
-    if (!shared) return;
-    if (partners.length < 2) partners = [{ id: selfOf(p || {})?.id || newPartnerId(), name: 'خودم', self: true, shareBp: selfDefaultBp }, { id: newPartnerId(), name: '', shareBp: BP - selfDefaultBp }];
-    for (const pt of partners) {
-      const n = textInput(pt.name, 'نام'); n.addEventListener('input', () => { pt.name = n.value; });
-      if (pt.self) n.disabled = true;
-      const sh = amountInput(pt.shareBp / 100, '٪'); sh.addEventListener('input', () => { const v = sh.major(); pt.shareBp = isNaN(v) ? 0 : pctToBp(v); });
-      const del = h('button', { class: 'icon-btn ghost', type: 'button', 'aria-label': 'حذف', disabled: !!pt.self, onclick: () => { partners = partners.filter((x) => x !== pt); paint(); } }, icon('del'));
-      box.append(h('div', { class: 're-partner' }, n, sh, del));
+    for (const r of reg) {
+      const on = sel.has(r.id);
+      const chip = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick: () => { if (on) sel.delete(r.id); else sel.set(r.id, 0); paint(); } }, r.name + (r.self ? ' (من)' : ''));
+      const row = [chip];
+      if (on) { const sh = amountInput(sel.get(r.id) / 100, '٪'); sh.addEventListener('input', () => { const v = sh.major(); sel.set(r.id, isNaN(v) ? 0 : pctToBp(v)); }); row.push(sh); }
+      box.append(h('div', { class: 're-partner', style: { gridTemplateColumns: '1fr 92px' } }, ...row));
     }
-    box.append(h('button', { class: 'btn sm', type: 'button', onclick: () => { partners.push({ id: newPartnerId(), name: '', shareBp: 0 }); paint(); } }, '+ ' + label),
-      h('div', { class: 'hint' }, 'درصد سهم هر نفر؛ جمع باید ۱۰۰ باشد. ردیف «خودم» سهم تو است.'));
+    const nm = textInput('', 'شریک جدید: فقط نام');
+    box.append(h('div', { class: 're-partner', style: { gridTemplateColumns: '1fr 92px' } }, nm, h('button', { class: 'btn sm', type: 'button', onclick: async () => {
+      const n = nm.value.trim(); if (!n) return;
+      const id = newPartnerId(); reg.push({ id, name: n }); sel.set(id, 0);
+      try { await ctx.store.setSettings({ officePartners: reg.map(({ id, name, self }) => ({ id, name, ...(self ? { self } : {}) })) }); } catch (e) { toast(e.message); }
+      paint();
+    } }, '+ افزودن')),
+    h('button', { class: 'btn sm', type: 'button', style: { marginTop: '6px' }, onclick: () => { const n = sel.size; let left = BP; [...sel.keys()].forEach((k, i) => { const v = i === n - 1 ? left : Math.floor(BP / n); sel.set(k, v); left -= v; }); paint(); } }, 'تقسیم مساوی'),
+    h('div', { class: 'hint' }, 'هر کس که در این فایل سهم دارد را روشن کن و درصدش را بنویس؛ جمع باید ۱۰۰ باشد. اگر خودت سهمی نداری، «خودم» را خاموش کن (فایل دفتر).'));
   };
-  const tog = toggle('با شریک است (' + label + ')', shared, (v) => { shared = v; paint(); });
   paint();
-  return { tog, box, get: () => {
-    if (!shared) return [{ id: selfOf(p || {})?.id || 'pt_self', name: 'خودم', self: true, shareBp: BP }];
-    return partners.map((x) => ({ ...x, name: (x.name || '').trim() }));
-  } };
+  return { box, get: () => [...sel.entries()].map(([id, shareBp]) => { const r = reg.find((x) => x.id === id); return { id, name: r.name, ...(r.self ? { self: true } : {}), shareBp }; }) };
 }
 
 function projectSheet(ctx, p) {
@@ -300,44 +305,52 @@ function projectSheet(ctx, p) {
     const custom = ctx.customCurrencies();
     let dealType = p ? dealTypeOf(p) : 'capital';
     const name = textInput(p?.name || '', 'مثلاً: زمین فلان‌جا / آپارتمان فلان');
+    const curSel = select([...Object.values(CURRENCIES), ...custom].map((x) => [x.code, x.name]), p?.currency || 'IRT');
+    if (!isNew) curSel.disabled = true;
+    const sc = () => curScale(curSel.value, custom);
+    const scOf = (cur) => curScale(cur || 'IRT', custom);
+    const est = amountInput(p?.estValue != null ? p.estValue / 10 ** scOf(p.currency) : '', 'ارزش فایل امروز');
+    const comm = amountInput(p?.commissionTotal != null ? p.commissionTotal / 10 ** scOf(p.currency) : '', 'کل کمیسیون فایل');
     const loc = textInput(p?.location || '', 'محله یا آدرس کوتاه (اختیاری)');
     const parties = textInput(p?.parties || '', 'خریدار / فروشنده (اختیاری)');
     const area = amountInput(p?.totalArea ?? '', 'متر مربع (اختیاری)');
-    const curSel = select([...Object.values(CURRENCIES), ...custom].map((x) => [x.code, x.name]), p?.currency || 'IRT');
-    if (!isNew) curSel.disabled = true;
-    const scale = () => curScale(curSel.value, custom);
-    const est = amountInput(p?.estValue != null ? p.estValue / 10 ** curScale(p.currency, custom) : '', 'ارزش امروز (تخمین)');
-    const comm = amountInput(p?.commissionTotal != null ? p.commissionTotal / 10 ** curScale(p.currency, custom) : '', 'کل کمیسیون فایل');
-    const deal = amountInput(p?.dealValue != null ? p.dealValue / 10 ** curScale(p.currency, custom) : '', 'قیمت معامله (اختیاری)');
+    const deal = amountInput(p?.dealValue != null ? p.dealValue / 10 ** scOf(p.currency) : '', 'قیمت معامله (اختیاری)');
     const note = textInput(p?.note || '', 'یادداشت (اختیاری)');
-    let status = p?.status && PROJECT_STATUS[p.status] ? p.status : (dealType === 'brokerage' ? 'lead' : 'holding');
+    let status = p?.status && PROJECT_STATUS[p.status] ? p.status : (dealType === 'brokerage' ? 'contract' : 'holding');
     const statusBox = h('div', { class: 'field' });
     const paintStatus = () => {
       const opts = dealType === 'brokerage' ? BROKERAGE_STATUS : Object.fromEntries(Object.entries(CAPITAL_STATUS).filter(([k]) => k !== 'sold' || status === 'sold'));
-      if (!opts[status]) status = dealType === 'brokerage' ? 'lead' : 'holding';
+      if (!opts[status]) status = dealType === 'brokerage' ? 'contract' : 'holding';
       statusBox.replaceChildren(h('span', null, 'وضعیت'), chips(Object.entries(opts).map(([id, label]) => ({ id, label })), status, (v) => { status = v; }, { wrap: true }));
     };
-    const capPart = partnersEditor(p && dealTypeOf(p) === 'capital' ? p : null, 'شریک', 5000);
-    const brkPart = partnersEditor(p && dealTypeOf(p) === 'brokerage' ? p : null, 'دلال همکار', 5000);
-    const capBox = h('div', null, field('محل', loc), field('ارزش تخمینی امروز', est, 'برای سود پیش‌بینی. بعداً هر وقت قیمت بازار عوض شد ویرایش کن.'), field('متراژ (اختیاری)', area), h('div', { class: 'field' }, capPart.tog), capPart.box);
-    const brkBox = h('div', null, field('طرف‌های معامله', parties), field('کل کمیسیون فایل', comm, 'مجموع کمیسیون همه‌ی دلال‌ها (خریدار + فروشنده). سهم تو از تقسیم پایین حساب می‌شود.'), field('قیمت معامله', deal), h('div', { class: 'field' }, brkPart.tog), brkPart.box);
+    const picker = partnersPicker(ctx, p);
+    const capBox = h('div', null, field('ارزش فایل امروز', est, 'فقط همین را بنویس؛ هزینه‌ها و شرکا را بعداً داخل فایل ثبت می‌کنی.'));
+    const brkBox = h('div', null, field('کل کمیسیون فایل', comm, 'مجموع کمیسیون همه‌ی دلال‌ها.'));
+    const moreBox = h('div', null, statusBox, field('محل', loc), field('طرف‌های معامله', parties), field('متراژ', area), field('قیمت معامله', deal), field('ارز', curSel),
+      h('div', { class: 'section-title' }, 'شرکا و سهم‌ها'), picker.box, field('یادداشت', note));
     const paintType = () => { capBox.hidden = dealType !== 'capital'; brkBox.hidden = dealType !== 'brokerage'; paintStatus(); };
     if (isNew) b.append(h('div', { class: 'field' }, h('span', null, 'نوع فایل'), seg(Object.entries(DEAL_TYPES), dealType, (v) => { dealType = v; paintType(); })));
     paintType();
-    b.append(field('نام فایل', name), statusBox, capBox, brkBox, field('ارز', curSel), field('یادداشت', note),
+    if (isNew) moreBox.hidden = true;
+    b.append(field('نام فایل', name), capBox, brkBox);
+    if (isNew) b.append(h('div', { class: 'hint', style: { margin: '-4px 4px 10px' } }, 'وضعیت، شرکا، محل و بقیه را بعد از ساخت، داخل فایل (دکمه‌ی ویرایش) تنظیم می‌کنی.'));
+    b.append(moreBox,
       h('button', { class: 'btn primary block', onclick: async () => {
         try {
           const nm = name.value.trim(); if (!nm) { toast('نام فایل را وارد کن'); return; }
-          const sc = scale();
-          const ed = (inp) => { const v = inp.units(sc); return isNaN(v) ? undefined : v; };
+          const k = isNew ? 0 : sc();
+          const scale = isNew ? scOf('IRT') : sc();
+          const ed = (inp) => { const v = inp.units(scale); return isNaN(v) ? undefined : v; };
           const brk = dealType === 'brokerage';
-          const ps = (brk ? brkPart : capPart).get();
+          const ps = isNew ? [{ id: SELF_ID, name: 'خودم', self: true, shareBp: BP }] : picker.get();
+          if (!ps.length) { toast('حداقل یک شریک را روشن کن'); return; }
           if (ps.reduce((a, x) => a + x.shareBp, 0) !== BP) { toast('جمع سهم‌ها باید ۱۰۰٪ باشد'); return; }
-          if (ps.some((x) => !x.name)) { toast('نام هر نفر را وارد کن'); return; }
           const ar = area.major();
-          const obj = { ...(p ? { id: p.id } : {}), name: nm, dealType, status, currency: curSel.value, partners: ps, note: note.value.trim() || undefined,
-            ...(brk ? { parties: parties.value.trim() || undefined, commissionTotal: ed(comm), dealValue: ed(deal) }
-                    : { location: loc.value.trim() || undefined, totalArea: isNaN(ar) ? undefined : ar, estValue: ed(est) }) };
+          const obj = isNew
+            ? { name: nm, dealType, status, currency: curSel.value, partners: ps, ...(brk ? { commissionTotal: ed(comm) } : { estValue: ed(est) }) }
+            : { id: p.id, name: nm, dealType, status, currency: curSel.value, partners: ps, note: note.value.trim() || undefined,
+                ...(brk ? { parties: parties.value.trim() || undefined, commissionTotal: ed(comm) || p.commissionTotal, dealValue: ed(deal) }
+                        : { location: loc.value.trim() || undefined, totalArea: isNaN(ar) ? undefined : ar, estValue: ed(est) ?? p.estValue }) };
           let saved;
           if (isNew) {
             if (brk) saved = await ctx.store.put('reProjects', { ...obj, startDate: ctx.today() });
@@ -357,13 +370,14 @@ function projectSheet(ctx, p) {
         } catch (e) { toast(e.message || 'خطا'); }
       } }, isNew ? 'ساخت فایل' : 'ذخیره'));
     if (!isNew) b.append(h('button', { class: 'btn danger block', style: { marginTop: '10px' }, onclick: async () => {
-      if (!(await confirmSheet('بایگانی فایل', 'فایل و حساب آن از فهرست و خالص دارایی کنار می‌روند (داده پاک نمی‌شود). ادامه؟', 'بایگانی', true))) return;
+      if (!(await confirmSheet('حذف فایل', 'فایل و ردیف‌هایش از فهرست و خالص دارایی کنار می‌روند. بلافاصله بعدش می‌توانی «بازگردانی» بزنی و بعداً هم از تنظیمات › حذف‌شده‌ها. ادامه؟', 'حذف', true))) return;
       try {
         await ctx.store.remove('reProjects', p.id);
         if (p.accountId && ctx.store.get('accounts', p.accountId)) await ctx.store.remove('accounts', p.accountId);
-        close(); ctx.navigate('estate'); toast('بایگانی شد');
+        close(); ctx.navigate('estate');
+        toast('فایل حذف شد', { label: 'بازگردانی', fn: async () => { await restoreArchived(ctx.store, 'reProjects', p.id); if (p.accountId) await restoreArchived(ctx.store, 'accounts', p.accountId); await sync(ctx, p.id); } });
       } catch (e) { toast(e.message); }
-    } }, 'بایگانی فایل'));
+    } }, 'حذف فایل'));
   });
 }
 
@@ -409,25 +423,27 @@ function entrySheet(ctx, p, e, presetType) {
     const accF = h('label', { class: 'field' }, accLbl, accSel, accHint);
     let split = e ? !!existingPair || false : true;
     const splitT = toggle('همین الان بین شرکا تقسیم شود', split, (v) => { split = v; paint(); });
-    let paidByMe = e ? !!existingPair : liq.length > 0;
-    const paidT = toggle('این مبلغ را من از حساب خودم دادم', paidByMe, (v) => { paidByMe = v; paint(); });
+    let payerId = e ? (existingPair?.partnerId || '') : (me?.id || p.partners?.[0]?.id || '');
+    const payerChips = chips([...(p.partners || []).map((x) => ({ id: x.id, label: x.name + (x.self ? ' (من)' : '') })), { id: '', label: 'از صندوق فایل' }], payerId, (v) => { payerId = v; paint(); }, { wrap: true });
+    const payerF = h('div', { class: 'field' }, h('span', null, 'چه کسی پرداخت کرد؟'), payerChips);
+    const payerIsSelf = () => !!payerId && !!p.partners?.find((x) => x.id === payerId)?.self;
     const multi = (p.partners || []).length > 1;
     const paint = () => {
       catF.hidden = type !== 'cost';
       unitF.hidden = type !== 'sale' || !units.length;
       partnerF.hidden = type !== 'contribution' && type !== 'distribution';
       splitT.hidden = type !== 'sale' || !(p.partners || []).length || (!isNew && !existingPair && !!e);
-      paidT.hidden = brk || !me || !(type === 'purchase' || type === 'cost');
+      payerF.hidden = brk || !(p.partners || []).length || !(type === 'purchase' || type === 'cost');
       const self = p.partners?.find((x) => x.id === partnerId)?.self;
       const needAcc = brk ? type === 'commission'
-        : partnerF.hidden ? ((type === 'purchase' || type === 'cost') ? paidByMe : (type === 'sale' && split && !!me)) : !!self;
+        : partnerF.hidden ? ((type === 'purchase' || type === 'cost') ? payerIsSelf() : (type === 'sale' && split && !!me)) : !!self;
       accF.hidden = !needAcc || !p.accountId && !brk;
-      accLbl.textContent = brk ? 'به کدام حساب من واریز شد؟' : (type === 'contribution' || type === 'purchase' || type === 'cost') ? 'از کدام حساب خودم پرداخت شد؟' : 'به کدام حساب خودم آمد؟';
+      accLbl.textContent = brk ? 'به کدام حساب من واریز شد؟' : (type === 'contribution' || type === 'purchase' || type === 'cost') ? 'از کدام حساب بانکی یا نقد خودم پرداخت شد؟' : 'به کدام حساب خودم آمد؟';
       accHint.textContent = brk ? 'اگر حساب انتخاب کنی، درآمد در حساب و گزارش ماهانه (منبع «کمیسیون املاک») هم ثبت می‌شود.'
         : 'اگر حساب انتخاب کنی، پول از/به آن حساب هم جابه‌جا می‌شود و نقدینگی‌ات درست می‌ماند.' + (type === 'sale' && multi ? ' سهم هر شریک جدا ثبت می‌شود.' : '');
     };
     paint();
-    b.append(h('div', { class: 'field' }, h('span', null, 'نوع'), typeChips), field('مبلغ (' + (CURRENCIES[cur]?.name || cur) + ')', amount), field('تاریخ', jd), catF, unitF, partnerF, paidT, splitT, accF, field('یادداشت', note),
+    b.append(h('div', { class: 'field' }, h('span', null, 'نوع'), typeChips), field('مبلغ (' + (CURRENCIES[cur]?.name || cur) + ')', amount), field('تاریخ', jd), catF, unitF, partnerF, payerF, splitT, accF, field('یادداشت', note),
       h('button', { class: 'btn primary block', onclick: async () => {
         try {
           const val = amount.units(scale); if (!(val > 0)) { toast('مبلغ را وارد کن'); return; }
@@ -454,13 +470,16 @@ function entrySheet(ctx, p, e, presetType) {
           const saved = await S.put('reEntries', obj);
           // 3) paired entries (my contribution for a cost / distributions of a sale)
           const oldPairs = pairsOf(S, saved);
-          const wantContribution = !brk && me && (type === 'purchase' || type === 'cost') && paidByMe && accId && p.accountId;
+          const wantContribution = !brk && !!payerId && (type === 'purchase' || type === 'cost');
           const wantSplit = !brk && type === 'sale' && split && (p.partners || []).length;
           if (!wantContribution && !wantSplit) for (const q of oldPairs) await removeEntryDeep(S, q);
           if (wantContribution) {
             const old = oldPairs[0]; for (const q of oldPairs.slice(1)) await removeEntryDeep(S, q);
-            const txId = await mirrorTransfer(S, p, 'in', accId, val, date, old?.txId);
-            await S.put('reEntries', { ...(old ? { id: old.id } : {}), projectId: p.id, type: 'contribution', partnerId: me.id, amount: val, date, txId, forEntryId: saved.id, note: 'پرداخت من برای: ' + (type === 'cost' ? COST_CATEGORIES[costCategory] : 'خرید') });
+            let txId;
+            if (payerIsSelf() && accId && p.accountId) txId = await mirrorTransfer(S, p, 'in', accId, val, date, old?.txId);
+            else if (old?.txId && S.get('transactions', old.txId)) await S.remove('transactions', old.txId);
+            const who = p.partners.find((x) => x.id === payerId)?.name || '';
+            await S.put('reEntries', { ...(old ? { id: old.id } : {}), projectId: p.id, type: 'contribution', partnerId: payerId, amount: val, date, txId, forEntryId: saved.id, note: 'پرداخت ' + who + ' برای: ' + (type === 'cost' ? COST_CATEGORIES[costCategory] : 'خرید') });
           }
           if (wantSplit) {
             for (const q of oldPairs) await removeEntryDeep(S, q);
@@ -515,8 +534,8 @@ function sellSheet(ctx, p) {
         } catch (e) { toast(e.message || 'خطا'); }
       } }, 'ذخیره'));
     if (wasSold) b.append(h('button', { class: 'btn block', style: { marginTop: '10px' }, onclick: async () => {
-      try { await S.put('reProjects', { id: p.id, status: 'listed' }); await sync(ctx, p.id); close(); toast('دوباره در بازار'); } catch (e) { toast(e.message); }
-    } }, 'برگرداندن به «در بازار فروش»'));
+      try { await S.put('reProjects', { id: p.id, status: 'holding' }); await sync(ctx, p.id); close(); toast('دوباره فعال شد'); } catch (e) { toast(e.message); }
+    } }, 'برگرداندن به «فعال»'));
   });
 }
 
@@ -553,4 +572,29 @@ function unitSheet(ctx, p, u) {
       try { await S.remove('reUnits', u.id); await sync(ctx, p.id); close(); toast('حذف شد'); } catch (e) { toast(e.message); }
     } }, 'حذف واحد'));
   });
+}
+
+// ---------------- office ledger ----------------
+function renderOffice(c, ctx) {
+  c.append(h('div', { class: 'topbar' }, h('button', { class: 'icon-btn back-btn', 'aria-label': 'بازگشت', onclick: () => ctx.navigate('estate') }, icon('back')), h('h1', null, 'حساب دفتر و شرکا')));
+  const L = officeLedger(ctx.snap(), ctx.settings(), ctx.today());
+  const curs = Object.keys(L);
+  if (!curs.length) { c.append(h('div', { class: 'card empty' }, 'هنوز فایلی ثبت نشده.')); return; }
+  c.append(h('p', { class: 'hint', style: { margin: '0 6px 12px' } }, 'همه‌ی فایل‌ها با هم؛ جدا از دارایی شخصی تو (در دارایی شخصی فقط سهم خودت حساب می‌شود).'));
+  for (const cur of curs) {
+    const v = L[cur];
+    if (curs.length > 1) c.append(h('div', { class: 'section-title' }, CURRENCIES[cur]?.name || cur));
+    c.append(h('div', { class: 'list' }, v.rows.map((r) => h('div', { class: 'row', style: { alignItems: 'flex-start' } },
+      h('div', { class: 'ico' }, icon('people')),
+      h('div', { class: 'main' }, h('div', { class: 't' }, r.name + (r.self ? ' (من)' : '')),
+        h('div', { class: 's' }, 'پرداخت‌کرده ' + short(r.paid, cur, ctx) + ' · سهم از هزینه ' + short(r.costShare, cur, ctx)),
+        h('div', { class: 's' }, 'برداشت‌کرده ' + short(r.received, cur, ctx) + ' · سود محقق ' + signed(r.realizedProfit, cur, ctx)),
+        r.commissionShare > 0 && h('div', { class: 's' }, 'سهم از کمیسیون دریافتی ' + short(r.commissionShare, cur, ctx))),
+      h('div', { class: 'end' }, h('div', { class: 'amt num sens ' + (r.diff < 0 ? 'neg' : r.diff > 0 ? 'pos' : '') }, signed(r.diff, cur, ctx)),
+        h('div', { class: 'amt2' }, r.diff > 0 ? 'طلبکار از شرکا' : r.diff < 0 ? 'بدهکار به شرکا' : 'تسویه'))))));
+    c.append(h('div', { class: 'section-title' }, 'پیشنهاد تسویه'));
+    if (!v.settlements.length) c.append(h('div', { class: 'card empty' }, 'همه به اندازه‌ی سهمشان هزینه کرده‌اند؛ تسویه‌ای لازم نیست.'));
+    else c.append(h('div', { class: 'card flat' }, v.settlements.map((x) => h('div', { class: 'kv' }, h('span', null, x.fromName + ' ← به ← ' + x.toName), h('b', { class: 'num sens' }, short(x.amount, cur, ctx))))));
+    c.append(h('p', { class: 'hint', style: { margin: '8px 6px' } }, 'اختلاف = آنچه هر نفر پرداخت کرده منهای سهمش از هزینه‌ها. هزینه‌هایی که از صندوق فایل پرداخت شده‌اند در این تسویه نیستند.'));
+  }
 }

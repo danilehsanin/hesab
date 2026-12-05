@@ -1,5 +1,6 @@
 import { h } from '../dom.js';
 import { APP_VERSION, BUILT_AT } from '../../core/version.js';
+import { archivedItems, restoreArchived } from '../../core/restore.js';
 import { icon } from '../icons.js';
 import { date as fdate, fa } from '../fmt.js';
 import { openSheet, toast, confirmSheet } from '../components/sheet.js';
@@ -36,6 +37,12 @@ export const settingsScreen = {
       row('upload', 'بازگردانی از بکاپ', 'جایگزینی داده‌ها با یک فایل بکاپ', () => restoreSheet(ctx)),
       row('list', 'خروجی اکسل (CSV)', 'همه‌ی تراکنش‌ها، قابل باز شدن در Excel', () => exportCsv(ctx))));
 
+    c.append(h('div', { class: 'list' }, row('list', 'حذف‌شده‌ها', fa(archivedItems(ctx.store).length) + ' مورد؛ بازگردانی', () => openSheet('حذف‌شده‌ها', (b, close) => {
+      const items = archivedItems(ctx.store);
+      if (!items.length) b.append(h('div', { class: 'card empty' }, 'چیزی حذف نشده.'));
+      else b.append(h('div', { class: 'list' }, items.map((x) => h('div', { class: 'row' }, h('div', { class: 'main' }, h('div', { class: 't' }, x.name), h('div', { class: 's' }, x.label)),
+        h('button', { class: 'btn sm', onclick: async () => { await restoreArchived(ctx.store, x.kind, x.id); close(); toast('بازگردانی شد'); } }, 'بازگردانی')))));
+    }))));
     c.append(h('div', { class: 'section-title' }, 'دسته‌ها و منابع'));
     c.append(h('div', { class: 'list' },
       row('note', 'دسته‌های خرج و درآمد', fa(ctx.store.list('categories').length) + ' دسته', () => namesSheet(ctx, 'categories')),

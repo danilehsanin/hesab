@@ -162,7 +162,7 @@ export function createStore({ backend, iterations = C.KDF_ITERATIONS, now = () =
     if (kind === 'transactions') full = normalizeTx(full);
     if (kind === 'sources') full.kind = full.kind || 'other';
     if (kind === 'recurring') full.mode = full.mode || 'auto';
-    if (kind === 'reProjects') { full.partners = full.partners || []; full.currency = full.currency || 'IRT'; full.status = full.status || (full.dealType === 'brokerage' ? 'lead' : 'holding'); full.dealType = full.dealType || 'capital'; }
+    if (kind === 'reProjects') { full.partners = full.partners || []; full.currency = full.currency || 'IRT'; full.status = full.status || (full.dealType === 'brokerage' ? 'contract' : 'holding'); full.dealType = full.dealType || 'capital'; }
     if (kind === 'reUnits') full.status = full.status || 'unsold';
     if (kind === 'dues' || kind === 'cfItems') full.currency = full.currency || 'IRT';
     if (RE_KINDS.includes(kind)) {
