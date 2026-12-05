@@ -237,7 +237,13 @@ export function brokerageSummary(snap, projectId, date = '9999-12-31') {
   const entries = (snap.reEntries || []).filter((e) => e.projectId === projectId && e.date <= date);
   const received = sumBy(entries.filter((e) => e.type === 'commission'), (e) => e.amount);
   const costs = sumBy(entries.filter((e) => e.type === 'cost'), (e) => e.amount);
-  const partners = (p.partners || []).map((pt) => ({ ...pt, share: pt.shareBp / BP, expected: Math.round((p.commissionTotal || 0) * pt.shareBp / BP) }));
+  const ofB = (t) => entries.filter((e) => e.type === t);
+  const partners = (p.partners || []).map((pt) => ({
+    ...pt, share: pt.shareBp / BP, expected: Math.round((p.commissionTotal || 0) * pt.shareBp / BP),
+    contributed: sumBy(ofB('contribution').filter((e) => e.partnerId === pt.id), (e) => e.amount),   // paid for the file out of pocket
+    received: sumBy(ofB('distribution').filter((e) => e.partnerId === pt.id), (e) => e.amount),      // commission money that reached them
+    realizedProfitShare: Math.round((received - costs) * pt.shareBp / BP),
+  }));
   const me = partners.find((x) => x.self) || null;
   const myShare = partners.length ? (me ? me.share : 0) : 1;
   const myExpected = partners.length ? (me ? me.expected : 0) : (p.commissionTotal || 0);

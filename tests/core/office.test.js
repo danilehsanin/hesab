@@ -25,17 +25,37 @@ test('file without my share: my equity is 0 (personal net worth untouched), part
   assert.equal(s.partners.find((x) => x.id === 'fa').equityShare, 1000 + 100);   // paid 1000 + 50% of 200 profit
 });
 
-test('office ledger: paid vs share of costs per partner, settlements even them out', () => {
+test('office ledger: positions per partner; debts follow each file; self view', () => {
   const L = officeLedger(snap(), {}).IRT;
   const r = Object.fromEntries(L.rows.map((x) => [x.id, x]));
   assert.equal(r.fa.paid, 1000); assert.equal(r.fa.costShare, 500 + 30);
-  assert.equal(r.fa.diff, 470);
-  assert.equal(r.un.paid, 100); assert.equal(r.un.costShare, 500 + 30); assert.equal(r.un.diff, -430);
-  assert.equal(r.pt_self.paid, 0); assert.equal(r.pt_self.diff, -40);
-  assert.equal(L.rows.reduce((a, x) => a + x.diff, 0), 0);
-  assert.equal(L.settlements.reduce((a, x) => a + x.amount, 0), 470);
-  assert.ok(L.settlements.every((x) => x.to === 'fa'));
+  assert.equal(r.fa.position, 1000 - 530);                     // 470: the others owe father
+  assert.equal(r.un.position, 100 - 530);                      // −430
+  assert.equal(r.pt_self.position, -40);
+  assert.equal(L.rows.reduce((a, x) => a + x.position, 0), 0);
   assert.equal(L.files, 2);
+  // pairwise: uncle owes father 470 (500 file A − 30 file B), I owe uncle 40
+  const sum = (k) => k.reduce((a, x) => a + x.amount, 0);
+  assert.equal(L.iOwe.length, 1); assert.equal(L.iOwe[0].to, 'un'); assert.equal(L.iOwe[0].amount, 40);
+  assert.equal(L.oweMe.length, 0);
+  assert.equal(sum(L.settlements.filter((x) => x.to === 'fa')), 470);
+});
+
+test('sale money received by one partner: he owes the others their share; settlement entries clear it', () => {
+  const s = snap();
+  s.reEntries.push({ id: '5', projectId: 'B', type: 'sale', date: '2026-03-01', amount: 1000, ...base },
+    { id: '6', projectId: 'B', type: 'distribution', partnerId: 'pt_self', date: '2026-03-01', amount: 1000, ...base });   // all money came to me
+  let L = officeLedger(s, {}).IRT;
+  assert.equal(L.iOwe.reduce((a, x) => a + x.amount, 0) > 0, true);
+  // file B: profit 900 -> me 360 (but I got 1000: I owe 640), father 270, uncle 100 paid + 270 = 370
+  const owe = (L) => L.byFile.find((f) => f.projectId === 'B').debts.filter((d) => d.from === 'pt_self').reduce((a, d) => a + d.amount, 0);
+  const before = owe(L);
+  assert.equal(before, 640);
+  // I pay father 270 through a settlement (my contribution + father's distribution)
+  s.reEntries.push({ id: '7', projectId: 'B', type: 'contribution', partnerId: 'pt_self', date: '2026-03-02', amount: 270, ...base },
+    { id: '8', projectId: 'B', type: 'distribution', partnerId: 'fa', date: '2026-03-02', amount: 270, forEntryId: '7', ...base });
+  L = officeLedger(s, {}).IRT;
+  assert.equal(owe(L), before - 270);
 });
 
 test('settle: greedy, exact; registry always has self', () => {
