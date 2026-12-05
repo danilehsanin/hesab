@@ -3,7 +3,8 @@ import { icon } from '../icons.js';
 import { toman, money, compact, date as fdate, relDay, dueText, curShort } from '../fmt.js';
 import { txRow, accIcon } from '../components/rows.js';
 import { openSheet, toast, confirmSheet } from '../components/sheet.js';
-import { field, textInput, amountInput, toggle, jalaliDate } from '../components/forms.js';
+import { field, textInput, amountInput, toggle, jalaliDate, select } from '../components/forms.js';
+import { BANK_LIST } from '../../core/banks.js';
 import { ACCOUNT_KINDS } from '../../core/contracts.js';
 import { currencyOf } from '../../core/money.js';
 import { rateSheet } from './accounts.js';
@@ -79,12 +80,16 @@ function editSheet(ctx, a) {
     let liquid = a.liquid ?? ACCOUNT_KINDS[a.kind]?.liquid;
     const isDebt = a.kind === 'receivable' || a.kind === 'payable';
     const jd = isDebt ? jalaliDate(a.dueDate || ctx.today()) : null;
+    let bank = a.bank || '';
+    const bankSel = select([['', '— بدون بانک مشخص —'], ...BANK_LIST], bank);
     b.append(field('نام', name));
+    if (a.kind === 'bank') b.append(field('کدام بانک؟', bankSel));
     if (isDebt) b.append(field('سررسید', jd));
     else b.append(toggle('جزو نقد در دسترس', liquid, (x) => { liquid = x; }));
     b.append(h('div', { style: { height: '10px' } }),
       h('button', { class: 'btn primary block', onclick: async () => {
         const patch = { ...a, name: name.value.trim() || a.name };
+        if (a.kind === 'bank') patch.bank = bankSel.value || undefined;
         if (isDebt) patch.dueDate = jd.value(); else patch.liquid = liquid;
         try { await ctx.store.put('accounts', patch); close(); toast('ذخیره شد'); } catch (e) { toast(e.message); }
       } }, 'ذخیره'),
