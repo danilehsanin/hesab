@@ -9,6 +9,7 @@ import { ACCOUNT_KINDS } from '../../core/contracts.js';
 import { currencyOf } from '../../core/money.js';
 import { rateSheet } from './accounts.js';
 import { settleSheet } from './debts.js';
+import { restoreArchived } from '../../core/restore.js';
 
 export const accountScreen = {
   id: 'account', title: 'حساب',
@@ -95,8 +96,14 @@ function editSheet(ctx, a) {
       } }, 'ذخیره'),
       h('div', { style: { height: '10px' } }),
       h('button', { class: 'btn danger block', onclick: async () => {
-        if (!(await confirmSheet('آرشیو حساب', 'حساب از فهرست‌ها و جمع‌ها کنار می‌رود ولی سابقه‌اش پاک نمی‌شود.', 'آرشیو', true))) return;
-        await ctx.store.remove('accounts', a.id); close(); toast('آرشیو شد'); ctx.navigate(isDebt ? 'debts' : 'accounts', { replace: true });
-      } }, 'آرشیو حساب'));
+        await deleteAccount(ctx, a, () => { close(); ctx.navigate(isDebt ? 'debts' : 'accounts', { replace: true }); });
+      } }, 'حذف'));
   });
+}
+
+/** Delete (soft) with confirm and an immediate undo; history is kept and the item can be restored from Settings. */
+export async function deleteAccount(ctx, a, after) {
+  if (!(await confirmSheet('حذف «' + a.name + '»', 'از فهرست‌ها و جمع‌ها کنار می‌رود. بلافاصله بعدش می‌توانی «بازگردانی» بزنی و بعداً هم از تنظیمات › حذف‌شده‌ها. ادامه؟', 'حذف', true))) return;
+  await ctx.store.remove('accounts', a.id); after?.();
+  toast('حذف شد', { label: 'بازگردانی', fn: () => restoreArchived(ctx.store, 'accounts', a.id) });
 }

@@ -11,6 +11,7 @@ import { formatMonthKey, JALALI_MONTHS, addDays } from '../../core/jalali.js';
 import { portfolioSummary, holdingMetrics, allocation, validateTargets, ASSET_CLASSES, FLOW_TYPES, CF_KINDS } from '../../core/portfolio.js';
 import { projectCashflow, cashFloor } from '../../core/cashflow.js';
 import { projectSummary } from '../../core/realestate.js';
+import { deleteAccount } from '../screens/account.js';
 import { lineChart, ensureChartStyles, compactFa } from '../../report/chart.js';
 import { accIcon } from '../components/rows.js';
 
@@ -185,6 +186,7 @@ export const holdingScreen = {
     if (!a) { c.append(topbar(ctx, 'دارایی', { backTo: 'portfolio' }), h('div', { class: 'card empty' }, 'این دارایی پیدا نشد.')); return; }
     c.append(topbar(ctx, a.name, { backTo: 'portfolio' }));
     try { renderHolding(c, ctx, a); } catch (e) { errorBox(c, e); }
+    c.append(h('button', { class: 'btn danger block', style: { margin: '18px 0' }, onclick: () => deleteAccount(ctx, a, () => ctx.navigate('portfolio', { replace: true })) }, 'حذف این دارایی'));
   },
 };
 

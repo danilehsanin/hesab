@@ -30,12 +30,15 @@ export const RE_KINDS = ['reProjects', 'reUnits', 'reEntries'];
 export const RE_HARD_DELETE = ['reUnits', 'reEntries'];
 
 export const DEAL_TYPES = { capital: 'خرید و فروش با سرمایه', brokerage: 'واسطه‌گری (کمیسیون)' };
-export const CAPITAL_STATUS = { buying: 'در حال خرید', holding: 'در دست', listed: 'در بازار فروش', sold: 'فروخته‌شده' };
-export const BROKERAGE_STATUS = { lead: 'در مذاکره', contract: 'قرارداد بسته', closed: 'تسویه‌شده', cancelled: 'منصرف‌شده' };
+// Only finalized deals are entered, so the user-facing statuses are just active vs finished.
+export const CAPITAL_STATUS = { holding: 'فعال (در دست)', sold: 'فروخته‌شده' };
+export const BROKERAGE_STATUS = { contract: 'فعال (کمیسیون نیامده)', closed: 'تسویه‌شده' };
+// Older in-progress statuses still load (old data) but are no longer offered.
+export const OLD_STATUS = { buying: 'در حال خرید', listed: 'در بازار فروش', lead: 'در مذاکره', cancelled: 'منصرف‌شده' };
 // Legacy (construction-era) statuses stay valid so old data never fails validation; migration v2 maps them.
 export const LEGACY_STATUS = { land: 'خرید زمین', building: 'در حال ساخت', selling: 'در حال فروش', done: 'تمام‌شده' };
 export const LEGACY_STATUS_MAP = { land: 'holding', building: 'holding', selling: 'listed', done: 'sold' };
-export const PROJECT_STATUS = { ...CAPITAL_STATUS, ...BROKERAGE_STATUS, ...LEGACY_STATUS };
+export const PROJECT_STATUS = { ...CAPITAL_STATUS, ...BROKERAGE_STATUS, ...OLD_STATUS, ...LEGACY_STATUS };
 export const dealTypeOf = (p) => (p?.dealType === 'brokerage' ? 'brokerage' : 'capital');
 /** Statuses that count as "closed" (no longer active) for a deal. */
 export const isDealDone = (p) => ['sold', 'done', 'closed', 'cancelled'].includes(p?.status);
