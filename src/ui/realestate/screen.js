@@ -381,6 +381,19 @@ function projectSheet(ctx, p) {
   });
 }
 
+/** Money received for a deal (sale proceeds or commission): record WHO got it. receiver: 'split' (everyone gets their share now),
+ * a partner id (that partner got all of it: he owes the others), or '' (stays in the file's fund). */
+async function recordReceipt(S, p, parentId, receiver, amount, date, accId, { mirrorSelf = true, note = 'دریافت از فروش' } = {}) {
+  if (!receiver) return;
+  const rows = receiver === 'split' ? splitByShare(amount, p.partners || []).map((x) => ({ partner: x.partner, amount: x.amount }))
+    : [{ partner: (p.partners || []).find((x) => x.id === receiver), amount }];
+  for (const { partner, amount: a } of rows) {
+    if (!partner || !(a > 0)) continue;
+    const txId = mirrorSelf && partner.self && accId && p.accountId ? await mirrorTransfer(S, p, 'out', accId, a, date) : undefined;
+    await S.put('reEntries', { projectId: p.id, type: 'distribution', partnerId: partner.id, amount: a, date, txId, forEntryId: parentId, note: receiver === 'split' ? 'سهم از فروش' : note });
+  }
+}
+
 /** Mirror my own money as a transfer between my liquid account and the deal account; returns the tx id. */
 async function mirrorTransfer(S, p, kind, accId, amount, date, existingTxId) {
   const tx = kind === 'in'
@@ -421,8 +434,11 @@ function entrySheet(ctx, p, e, presetType) {
     const unitF = field('کدام واحد', unitSel);
     const partnerF = h('div', { class: 'field' }, h('span', null, 'کدام شریک'), partnerChips);
     const accF = h('label', { class: 'field' }, accLbl, accSel, accHint);
-    let split = e ? !!existingPair || false : true;
-    const splitT = toggle('همین الان بین شرکا تقسیم شود', split, (v) => { split = v; paint(); });
+    const pairsNow = e ? pairsOf(S, e).filter((x) => x.type === 'distribution') : [];
+    let receiver = e ? (pairsNow.length > 1 ? 'split' : pairsNow[0]?.partnerId || (brk ? me?.id || '' : '')) : ((p.partners || []).length > 1 && !brk ? 'split' : (me?.id || p.partners?.[0]?.id || ''));
+    const recvChips = chips([...(p.partners || []).map((x) => ({ id: x.id, label: x.name + (x.self ? ' (من)' : '') })), ...(brk ? [] : [{ id: 'split', label: 'تقسیم بین همه طبق سهم' }, { id: '', label: 'صندوق فایل' }])], receiver, (v) => { receiver = v; paint(); }, { wrap: true });
+    const splitT = h('div', { class: 'field' }, h('span', null, brk ? 'کمیسیون به حساب کدام شریک رفت؟' : 'پول به حساب کدام شریک رفت؟'), recvChips);
+    const recvSelf = () => (receiver === 'split' && !!me) || (!!receiver && receiver !== 'split' && !!p.partners?.find((x) => x.id === receiver)?.self);
     let payerId = e ? (existingPair?.partnerId || '') : (me?.id || p.partners?.[0]?.id || '');
     const payerChips = chips([...(p.partners || []).map((x) => ({ id: x.id, label: x.name + (x.self ? ' (من)' : '') })), { id: '', label: 'از صندوق فایل' }], payerId, (v) => { payerId = v; paint(); }, { wrap: true });
     const payerF = h('div', { class: 'field' }, h('span', null, 'چه کسی پرداخت کرد؟'), payerChips);
@@ -432,11 +448,11 @@ function entrySheet(ctx, p, e, presetType) {
       catF.hidden = type !== 'cost';
       unitF.hidden = type !== 'sale' || !units.length;
       partnerF.hidden = type !== 'contribution' && type !== 'distribution';
-      splitT.hidden = type !== 'sale' || !(p.partners || []).length || (!isNew && !existingPair && !!e);
+      splitT.hidden = !((type === 'sale' && !brk) || (type === 'commission' && brk)) || (p.partners || []).length < 2;
       payerF.hidden = brk || !(p.partners || []).length || !(type === 'purchase' || type === 'cost');
       const self = p.partners?.find((x) => x.id === partnerId)?.self;
-      const needAcc = brk ? type === 'commission'
-        : partnerF.hidden ? ((type === 'purchase' || type === 'cost') ? payerIsSelf() : (type === 'sale' && split && !!me)) : !!self;
+      const needAcc = brk ? (type === 'commission' && (!splitT.hidden ? recvSelf() : true))
+        : partnerF.hidden ? ((type === 'purchase' || type === 'cost') ? payerIsSelf() : (type === 'sale' && recvSelf())) : !!self;
       accF.hidden = !needAcc || !p.accountId && !brk;
       accLbl.textContent = brk ? 'به کدام حساب من واریز شد؟' : (type === 'contribution' || type === 'purchase' || type === 'cost') ? 'از کدام حساب بانکی یا نقد خودم پرداخت شد؟' : 'به کدام حساب خودم آمد؟';
       accHint.textContent = brk ? 'اگر حساب انتخاب کنی، درآمد در حساب و گزارش ماهانه (منبع «کمیسیون املاک») هم ثبت می‌شود.'
@@ -461,7 +477,7 @@ function entrySheet(ctx, p, e, presetType) {
           }
           // 2) brokerage commission -> income transaction
           if (brk && type === 'commission') {
-            if (accId) {
+            if (accId && (splitT.hidden || recvSelf())) {
               const src = await ensureCommissionSource(S);
               const saved = await S.put('transactions', { ...(e?.txId && S.get('transactions', e.txId) ? { id: e.txId } : {}), type: 'income', status: 'posted', date, accountId: accId, amount: val, sourceId: src.id, note: 'کمیسیون: ' + p.name });
               obj.txId = saved.id;
@@ -471,7 +487,7 @@ function entrySheet(ctx, p, e, presetType) {
           // 3) paired entries (my contribution for a cost / distributions of a sale)
           const oldPairs = pairsOf(S, saved);
           const wantContribution = !brk && !!payerId && (type === 'purchase' || type === 'cost');
-          const wantSplit = !brk && type === 'sale' && split && (p.partners || []).length;
+          const wantSplit = (!brk && type === 'sale') || (brk && type === 'commission');
           if (!wantContribution && !wantSplit) for (const q of oldPairs) await removeEntryDeep(S, q);
           if (wantContribution) {
             const old = oldPairs[0]; for (const q of oldPairs.slice(1)) await removeEntryDeep(S, q);
@@ -483,11 +499,8 @@ function entrySheet(ctx, p, e, presetType) {
           }
           if (wantSplit) {
             for (const q of oldPairs) await removeEntryDeep(S, q);
-            for (const { partner, amount: a } of splitByShare(val, p.partners)) {
-              if (!(a > 0)) continue;
-              const txId = partner.self && accId && p.accountId ? await mirrorTransfer(S, p, 'out', accId, a, date) : undefined;
-              await S.put('reEntries', { projectId: p.id, type: 'distribution', partnerId: partner.id, amount: a, date, txId, forEntryId: saved.id, note: 'سهم از فروش' });
-            }
+            const rcv = splitT.hidden ? (p.partners || [])[0]?.id || '' : receiver;
+            await recordReceipt(S, p, saved.id, rcv, val, date, accId, { mirrorSelf: !brk, note: brk ? 'کمیسیون دریافتی' : 'دریافت از فروش' });
           }
           if (type === 'sale' && obj.unitId) {
             const u = S.get('reUnits', obj.unitId);
@@ -512,7 +525,13 @@ function sellSheet(ctx, p) {
     const liq = S.list('accounts').filter((a) => isLiq(a) && a.currency === cur);
     const accSel = select([['', 'در حساب‌هایم ثبت نشود'], ...liq.map((a) => [a.id, a.name])], liq.some((a) => a.id === S.getSettings().lastAccountId) ? S.getSettings().lastAccountId : liq[0]?.id || '');
     let received = !wasSold;
-    const recBox = h('div', null, field('سهم من به کدام حساب برود؟', accSel, 'مبلغ فروش بین شرکا طبق سهمشان تقسیم و ثبت می‌شود. اگر خریدار قسطی می‌دهد، «همه‌اش دریافت شد» را خاموش کن و بعداً هر دریافتی را ثبت کن.'));
+    let receiver = (p.partners || []).length > 1 ? 'split' : (me?.id || p.partners?.[0]?.id || '');
+    const recvChips = chips([...(p.partners || []).map((x) => ({ id: x.id, label: x.name + (x.self ? ' (من)' : '') })), { id: 'split', label: 'تقسیم بین همه طبق سهم' }, { id: '', label: 'صندوق فایل' }], receiver, (v) => { receiver = v; paintRecv(); }, { wrap: true });
+    const accField = field('سهم من به کدام حساب خودم رفت؟', accSel, 'اگر پول به حساب خودت آمده، حسابش را انتخاب کن.');
+    const isSelfRecv = () => (receiver === 'split' && !!me) || (!!receiver && receiver !== 'split' && !!p.partners?.find((x) => x.id === receiver)?.self);
+    const paintRecv = () => { accField.hidden = !isSelfRecv(); };
+    const recBox = h('div', null, h('div', { class: 'field' }, h('span', null, 'پول به حساب کدام شریک رفت؟'), recvChips), accField, h('div', { class: 'hint' }, 'اگر به حساب یک نفر آمده، همان نفر به بقیه سهمشان را بدهکار می‌شود و در «حساب دفتر» دیده می‌شود. اگر خریدار قسطی می‌دهد، «همه‌اش دریافت شد» را خاموش کن و بعداً هر دریافتی را ثبت کن.'));
+    paintRecv();
     const recT = toggle('همه‌ی پول فروش را همین الان گرفتم', received, (v) => { received = v; recBox.hidden = !v; });
     recBox.hidden = !received;
     b.append(field('قیمت فروش', price), field('تاریخ فروش', sd), field('خریدار', buyer), ...(wasSold ? [] : [h('div', { class: 'field' }, recT), recBox]),
@@ -523,12 +542,7 @@ function sellSheet(ctx, p) {
           await S.put('reProjects', { id: p.id, status: 'sold', salePrice: pv, saleDate: date, buyer: buyer.value.trim() || undefined, estValue: undefined });
           if (!wasSold && received) {
             const sale = await S.put('reEntries', { projectId: p.id, type: 'sale', amount: pv, date, note: 'فروش' });
-            const accId = accSel.value;
-            for (const { partner, amount: a } of splitByShare(pv, p.partners || [])) {
-              if (!(a > 0)) continue;
-              const txId = partner.self && accId && p.accountId ? await mirrorTransfer(S, p, 'out', accId, a, date) : undefined;
-              await S.put('reEntries', { projectId: p.id, type: 'distribution', partnerId: partner.id, amount: a, date, txId, forEntryId: sale.id, note: 'سهم از فروش' });
-            }
+            await recordReceipt(S, p, sale.id, receiver, pv, date, isSelfRecv() ? accSel.value : '');
           }
           await sync(ctx, p.id); close(); toast('فروش ثبت شد');
         } catch (e) { toast(e.message || 'خطا'); }
@@ -590,11 +604,48 @@ function renderOffice(c, ctx) {
         h('div', { class: 's' }, 'پرداخت‌کرده ' + short(r.paid, cur, ctx) + ' · سهم از هزینه ' + short(r.costShare, cur, ctx)),
         h('div', { class: 's' }, 'برداشت‌کرده ' + short(r.received, cur, ctx) + ' · سود محقق ' + signed(r.realizedProfit, cur, ctx)),
         r.commissionShare > 0 && h('div', { class: 's' }, 'سهم از کمیسیون دریافتی ' + short(r.commissionShare, cur, ctx))),
-      h('div', { class: 'end' }, h('div', { class: 'amt num sens ' + (r.diff < 0 ? 'neg' : r.diff > 0 ? 'pos' : '') }, signed(r.diff, cur, ctx)),
-        h('div', { class: 'amt2' }, r.diff > 0 ? 'طلبکار از شرکا' : r.diff < 0 ? 'بدهکار به شرکا' : 'تسویه'))))));
-    c.append(h('div', { class: 'section-title' }, 'پیشنهاد تسویه'));
-    if (!v.settlements.length) c.append(h('div', { class: 'card empty' }, 'همه به اندازه‌ی سهمشان هزینه کرده‌اند؛ تسویه‌ای لازم نیست.'));
-    else c.append(h('div', { class: 'card flat' }, v.settlements.map((x) => h('div', { class: 'kv' }, h('span', null, x.fromName + ' ← به ← ' + x.toName), h('b', { class: 'num sens' }, short(x.amount, cur, ctx))))));
-    c.append(h('p', { class: 'hint', style: { margin: '8px 6px' } }, 'اختلاف = آنچه هر نفر پرداخت کرده منهای سهمش از هزینه‌ها. هزینه‌هایی که از صندوق فایل پرداخت شده‌اند در این تسویه نیستند.'));
+      h('div', { class: 'end' }, h('div', { class: 'amt num sens ' + (r.position < 0 ? 'neg' : r.position > 0 ? 'pos' : '') }, signed(r.position, cur, ctx)),
+        h('div', { class: 'amt2' }, r.position > 0 ? 'طلبکار از شرکا' : r.position < 0 ? 'بدهکار به شرکا' : 'تسویه'))))));
+    const line = (x, who) => h('div', { class: 'kv' }, h('span', null, who), h('b', { class: 'num sens' }, short(x.amount, cur, ctx)));
+    c.append(h('div', { class: 'section-title' }, 'من با شرکا'));
+    if (!v.iOwe.length && !v.oweMe.length) c.append(h('div', { class: 'card empty' }, 'نه تو به کسی بدهکاری، نه کسی به تو.'));
+    else c.append(h('div', { class: 'card flat' },
+      v.iOwe.map((x) => h('div', { class: 'kv' }, h('span', null, 'من به ' + x.toName + ' بدهکارم'), h('b', { class: 'num sens neg' }, short(x.amount, cur, ctx)))),
+      v.oweMe.map((x) => h('div', { class: 'kv' }, h('span', null, x.fromName + ' به من بدهکار است'), h('b', { class: 'num sens pos' }, short(x.amount, cur, ctx))))));
+    c.append(h('div', { class: 'section-title' }, 'بدهی‌ها به تفکیک فایل (برای ثبت تسویه لمس کن)'));
+    if (!v.byFile.length) c.append(h('div', { class: 'card empty' }, 'همه به اندازه‌ی سهمشان هزینه کرده و پول گرفته‌اند؛ تسویه‌ای لازم نیست.'));
+    else for (const f of v.byFile) c.append(h('div', { class: 'card flat' }, h('div', { class: 'label', style: { marginBottom: '6px' } }, f.name),
+      f.debts.map((x) => h('button', { class: 'kv', style: { width: '100%', background: 'none', border: 0, padding: '6px 0', font: 'inherit', color: 'inherit', textAlign: 'start' }, onclick: () => settleSheet(ctx, f.projectId, x) },
+        h('span', null, x.fromName + ' ← بدهکار به → ' + x.toName), h('b', { class: 'num sens' }, short(x.amount, cur, ctx))))));
+    c.append(h('p', { class: 'hint', style: { margin: '8px 6px' } }, 'عدد کنار هر شریک: پرداخت‌کرده منهای پولی که گرفته، به‌اضافه‌ی سهمش از سود. مثبت یعنی بقیه به او بدهکارند.'));
   }
+}
+
+/** Record a payment between two partners for one file: payer's contribution + payee's distribution (linked). */
+function settleSheet(ctx, projectId, debt) {
+  const p = ctx.store.get('reProjects', projectId); if (!p) return;
+  openSheet('ثبت تسویه', (b, close) => {
+    const S = ctx.store; const cur = p.currency; const scale = curScale(cur, ctx.customCurrencies());
+    const selfId = selfOf(p)?.id;
+    const involvesMe = !!selfId && (debt.from === selfId || debt.to === selfId) && !!p.accountId;
+    const amount = amountInput(debt.amount / 10 ** scale, '۰');
+    const jd = jalaliDate(ctx.today());
+    const liq = S.list('accounts').filter((a) => isLiq(a) && a.currency === cur);
+    const accSel = select([['', 'در حساب‌هایم ثبت نشود'], ...liq.map((a) => [a.id, a.name])], liq.some((a) => a.id === S.getSettings().lastAccountId) ? S.getSettings().lastAccountId : liq[0]?.id || '');
+    b.append(h('div', { class: 'card flat' }, h('div', { class: 'kv' }, h('span', null, 'فایل'), h('b', null, p.name)),
+      h('div', { class: 'kv' }, h('span', null, 'پرداخت‌کننده'), h('b', null, debt.fromName)), h('div', { class: 'kv' }, h('span', null, 'دریافت‌کننده'), h('b', null, debt.toName))),
+      field('مبلغ پرداخت‌شده', amount), field('تاریخ', jd),
+      involvesMe && field(debt.from === selfId ? 'از کدام حساب من پرداخت شد؟' : 'به کدام حساب من آمد؟', accSel),
+      h('button', { class: 'btn primary block', onclick: async () => {
+        try {
+          const val = amount.units(scale); if (!(val > 0)) { toast('مبلغ را وارد کن'); return; }
+          const date = jd.value(); const accId = involvesMe ? accSel.value : '';
+          const txOut = debt.from === selfId && accId ? await mirrorTransfer(S, p, 'in', accId, val, date) : undefined;
+          const pay = await S.put('reEntries', { projectId: p.id, type: 'contribution', partnerId: debt.from, amount: val, date, txId: txOut, note: 'تسویه به ' + debt.toName });
+          const txIn = debt.to === selfId && accId ? await mirrorTransfer(S, p, 'out', accId, val, date) : undefined;
+          await S.put('reEntries', { projectId: p.id, type: 'distribution', partnerId: debt.to, amount: val, date, txId: txIn, forEntryId: pay.id, note: 'تسویه از ' + debt.fromName });
+          await sync(ctx, p.id); close(); toast('تسویه ثبت شد');
+        } catch (e) { toast(e.message || 'خطا'); }
+      } }, 'ثبت تسویه'));
+  });
 }
