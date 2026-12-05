@@ -79,10 +79,10 @@ function allocBar(rows) {
 // Portfolio
 // =====================================================================================
 export const portfolioScreen = {
-  id: 'portfolio', title: 'پرتفوی',
+  id: 'portfolio', title: 'دارایی‌ها',
   render(c, ctx) {
     injectCss();
-    c.append(topbar(ctx, 'پرتفوی سرمایه‌گذاری', { onAdd: () => ctx.navigate('accounts?new=1&kind=investment'), addLabel: 'دارایی تازه' }));
+    c.append(topbar(ctx, 'دارایی‌ها', { onAdd: () => ctx.navigate('accounts?new=1&kind=investment'), addLabel: 'دارایی تازه' }));
     try { renderPortfolio(c, ctx); } catch (e) { errorBox(c, e); }
   },
 };

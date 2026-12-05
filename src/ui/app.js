@@ -23,7 +23,7 @@ const TABS = [
   { id: 'home', label: 'خانه', icon: 'home' },
   { id: 'accounts', label: 'حساب‌ها', icon: 'wallet' },
   { id: 'add', label: 'ثبت', icon: 'plus', add: true },
-  { id: 'portfolio', label: 'پرتفوی', icon: 'investment' },
+  { id: 'portfolio', label: 'دارایی‌ها', icon: 'investment' },
   { id: 'report', label: 'گزارش', icon: 'chart' },
   { id: 'debts', label: 'طلب/بدهی', icon: 'people' },
 ];

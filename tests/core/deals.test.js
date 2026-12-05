@@ -180,5 +180,15 @@ test('bank accounts: optional bank key validated; overhead is a deal cost catego
   assert.equal(bankName('melli'), 'بانک ملی');
   await assert.rejects(() => S.put('accounts', { id: a.id, bank: 'nope' }), /بانک/);
   assert.ok(Object.keys(BANKS).length >= 25);
-  assert.ok(COST_CATEGORIES.overhead && DEAL_COST_CATEGORIES.includes('overhead'));
+  assert.ok(COST_CATEGORIES.buyCommission && DEAL_COST_CATEGORIES.includes('sellCommission') && !DEAL_COST_CATEGORIES.includes('overhead'));
+});
+
+test('agent commission paid on buy and sell counts in cost, profit and commissionPaid', () => {
+  const f = capital();
+  f.reEntries.push({ id: 'k1', projectId: 'd1', type: 'cost', costCategory: 'buyCommission', date: '2026-01-02', amount: 40, ...base },
+    { id: 'k2', projectId: 'd1', type: 'cost', costCategory: 'sellCommission', date: '2026-07-02', amount: 60, ...base });
+  const s = projectSummary(f, 'd1');
+  assert.equal(s.commissionPaid, 100);
+  assert.equal(s.totalCost, 2200);
+  assert.equal(s.realizedProfit, 400);
 });

@@ -96,6 +96,8 @@ function renderList(c, ctx) {
       irt.commissionOutstanding > 0 && h('span', null, 'کمیسیون در راه', h('b', { class: 'num sens' }, short(irt.commissionOutstanding, 'IRT', ctx))),
       irt.commissionForecast > 0 && h('span', null, 'در مذاکره', h('b', { class: 'num sens' }, short(irt.commissionForecast, 'IRT', ctx))))));
 
+  const addBtn = h('button', { class: 'btn primary block', style: { margin: '0 0 14px' }, onclick: () => projectSheet(ctx) }, icon('plus'), 'ملک یا فایل جدید');
+  c.append(addBtn);
   const groups = [['active', items.filter((s) => !s.done)], ['done', items.filter((s) => s.done)]];
   for (const [g, list] of groups) {
     if (!list.length) continue;
@@ -191,6 +193,7 @@ function renderCapital(c, ctx, p) {
     stat('تمام‌شده‌ی کل', short(s.totalCost, cur, ctx), s.purchase ? 'خرید ' + short(s.purchase, cur, ctx) + ' + هزینه ' + short(s.costs, cur, ctx) : null),
     stat('مدت نگهداری', daysText(s.days), s.firstBuy ? 'از ' + fdate(s.firstBuy) : 'تاریخ خرید ثبت نشده'),
     stat(sold ? 'قیمت فروش' : 'ارزش تخمینی فعلی', short(sold ? s.soldPrice : s.remainingValue, cur, ctx), sold ? (s.buyerOwed ? 'مانده‌ی خریدار ' + short(s.buyerOwed, cur, ctx) : p.buyer || null) : 'برای سود پیش‌بینی'),
+    s.commissionPaid > 0 && stat('کمیسیون مشاور املاک (پرداختی)', short(s.commissionPaid, cur, ctx), 'خرید + فروش؛ جزو تمام‌شده'),
     stat('سود محقق‌شده', signed(s.realizedProfit, cur, ctx), 'دریافتی منهای تمام‌شده'),
     stat('سود پیش‌بینی کل', signed(s.projectedProfit, cur, ctx), s.costPerM2 != null ? 'هر متر تمام‌شده ' + short(s.costPerM2, cur, ctx) : 'با ارزش فعلی / قیمت فروش'),
     stat('موجودی صندوق فایل', signed(s.cash, cur, ctx), 'آورده + فروش − هزینه − برداشت', 'wide')));

@@ -11,8 +11,8 @@ import { syncRates, SYMBOLS } from '../../core/ratefeed.js';
 import { BANK_LIST, BANKS, bankName } from '../../core/banks.js';
 
 const ORDER = ['cash', 'bank', 'fund', 'fx', 'gold', 'crypto', 'property', 'equity', 'investment', 'other'];
-// Money places live here; investments (gold, crypto, property, equity, investment) live in the Portfolio tab.
-const PF_ONLY = ['gold', 'crypto', 'property', 'equity', 'investment'];
+// Accounts tab = cash + bank accounts only. Everything else (funds, FX, gold, crypto, property, shares, investments) is in the Assets tab.
+const PF_ONLY = ['fund', 'fx', 'gold', 'crypto', 'property', 'equity', 'investment'];
 const MONEY_ORDER = ORDER.filter((k) => !PF_ONLY.includes(k));
 
 export const accountsScreen = {
@@ -21,7 +21,7 @@ export const accountsScreen = {
     const today = ctx.today(); const snap = ctx.snap();
     const nw = ctx.netWorth(today);
     const all = ctx.store.list('accounts');
-    c.append(h('div', { class: 'topbar' }, h('h1', null, 'حساب‌ها و دارایی‌ها'),
+    c.append(h('div', { class: 'topbar' }, h('h1', null, 'حساب‌ها'),
       h('button', { class: 'icon-btn', 'aria-label': 'حساب جدید', onclick: () => newAccountSheet(ctx) }, icon('plus'))));
 
     c.append(h('div', { class: 'card' },
@@ -35,7 +35,7 @@ export const accountsScreen = {
     const pfAcc = all.filter((a) => PF_ONLY.includes(a.kind));
     const pfSum = PF_ONLY.reduce((s, k) => s + (nw.byKind?.[k] ?? 0), 0);
     c.append(h('div', { class: 'list' }, h('button', { class: 'row', onclick: () => ctx.navigate('portfolio') }, h('div', { class: 'ico gold' }, icon('investment')),
-      h('div', { class: 'main' }, h('div', { class: 't' }, 'پرتفوی (طلا، ارز دیجیتال، ملک، سهام…)'), h('div', { class: 's' }, pfAcc.length ? fa(pfAcc.length) + ' دارایی در تب پرتفوی' : 'جدا از حساب‌ها؛ در تب پرتفوی')),
+      h('div', { class: 'main' }, h('div', { class: 't' }, 'دارایی‌ها (ملک، طلا، ارز، سهام، صندوق…)'), h('div', { class: 's' }, pfAcc.length ? fa(pfAcc.length) + ' دارایی در تب دارایی‌ها' : 'جدا از حساب‌ها؛ در تب دارایی‌ها')),
       h('div', { class: 'end' }, h('div', { class: 'amt num sens' }, compact(pfSum))))));
     if (!all.length) c.append(h('div', { class: 'card empty' }, h('p', null, 'هنوز حسابی نساخته‌ای. با کیف پول نقد و کارت بانکی شروع کن.'),
       h('button', { class: 'btn primary', onclick: () => newAccountSheet(ctx) }, 'ساخت اولین حساب')));
