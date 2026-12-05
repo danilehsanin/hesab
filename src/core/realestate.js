@@ -50,10 +50,10 @@ export const COST_CATEGORIES = {
   permit: 'پروانه و عوارض', design: 'طراحی و نظارت', construction: 'پیمانکار و ساخت', materials: 'مصالح',
   labor: 'دستمزد', utilities: 'انشعابات', legal: 'دفترخانه و حقوقی', marketing: 'فروش و مشاور املاک', other: 'سایر',
   // dealer-era categories (shown first in the UI)
-  tax: 'مالیات و عوارض', transferFee: 'کمیسیون و هزینه‌ی خرید/فروش', holding: 'نگهداری (قبض، شارژ، نگهبان)', interest: 'سود وام و هزینه‌ی پول', repair: 'تعمیر و بازسازی', ad: 'تبلیغ و رفت‌وآمد',
+  tax: 'مالیات و عوارض', transferFee: 'کمیسیون و هزینه‌ی خرید/فروش', holding: 'نگهداری (قبض، شارژ، نگهبان)', interest: 'سود وام و هزینه‌ی پول', repair: 'تعمیر و بازسازی', ad: 'تبلیغ و رفت‌وآمد', overhead: 'بالاسری (دفتر، حقوق، سهم هزینه‌ی ثابت)',
 };
-export const DEAL_COST_CATEGORIES = ['tax', 'transferFee', 'legal', 'holding', 'repair', 'interest', 'ad', 'other'];
-export const BROKERAGE_COST_CATEGORIES = ['ad', 'legal', 'other'];
+export const DEAL_COST_CATEGORIES = ['transferFee', 'tax', 'legal', 'repair', 'holding', 'interest', 'overhead', 'ad', 'other'];
+export const BROKERAGE_COST_CATEGORIES = ['ad', 'legal', 'overhead', 'other'];
 
 export const BP = 10_000;
 /** Split `total` between partners by share; the last one takes the rounding remainder. */

@@ -75,7 +75,7 @@ function renderList(c, ctx) {
   const snap = ctx.snap();
   const { items, totals } = portfolio(snap, ctx.today());
   c.append(h('div', { class: 'topbar' },
-    h('button', { class: 'icon-btn back-btn', 'aria-label': 'بازگشت', onclick: () => ctx.back('accounts') }, icon('back')),
+    h('button', { class: 'icon-btn back-btn', 'aria-label': 'بازگشت', onclick: () => ctx.back('portfolio') }, icon('back')),
     h('h1', null, 'فایل‌های املاک'),
     h('button', { class: 'icon-btn', 'aria-label': 'فایل جدید', onclick: () => projectSheet(ctx) }, icon('plus'))));
 

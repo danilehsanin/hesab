@@ -23,10 +23,14 @@ async function walk(dir) {
   }
   return out;
 }
-const files = (await walk(OUT)).map((f) => './' + relative(OUT, f).split('\\').join('/')).filter((f) => f !== './sw.js').sort();
+const files = (await walk(OUT)).map((f) => './' + relative(OUT, f).split('\\').join('/')).filter((f) => f !== './sw.js' && f !== './src/core/version.js').sort();
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(await readFile(join(OUT, f)));
 const version = 'hesab-' + hash.digest('hex').slice(0, 12);
+// Human-visible version (Settings screen): build date (Tehran) + short hash.
+const stamp = new Date().toISOString();
+await writeFile(join(OUT, 'src/core/version.js'), `export const APP_VERSION = '${version.slice(6)}';\nexport const BUILT_AT = '${stamp}';\n`);
+files.push('./src/core/version.js');
 let sw = await readFile(join(OUT, 'sw.js'), 'utf8');
 sw = sw.replace(/const VERSION = '[^']*';/, `const VERSION = '${version}';`)
        .replace(/const PRECACHE = \[[^\]]*\];/, `const PRECACHE = ${JSON.stringify(['./', ...files])};`);

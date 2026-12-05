@@ -23,6 +23,7 @@ const TABS = [
   { id: 'home', label: 'خانه', icon: 'home' },
   { id: 'accounts', label: 'حساب‌ها', icon: 'wallet' },
   { id: 'add', label: 'ثبت', icon: 'plus', add: true },
+  { id: 'portfolio', label: 'پرتفوی', icon: 'investment' },
   { id: 'report', label: 'گزارش', icon: 'chart' },
   { id: 'debts', label: 'طلب/بدهی', icon: 'people' },
 ];
@@ -58,9 +59,22 @@ async function boot() {
   ctx.lockNow = () => { try { ctx.store.lock(); } catch {} showLock(); };
   ctx.toast = toast;
   if ('serviceWorker' in navigator && core.mode === 'real' && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+      const check = () => reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      setInterval(check, 30 * 60 * 1000);
+      // A new version took over while the app was open: offer a reload (never reload on our own; input could be lost).
+      let had = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) showUpdateBanner(); had = true; });
+    }).catch(() => {});
   }
   showLock();
+}
+
+function showUpdateBanner() {
+  if (document.getElementById('upd-banner')) return;
+  const b = h('button', { id: 'upd-banner', class: 'btn primary', style: { position: 'fixed', insetInline: '12px', top: 'calc(env(safe-area-inset-top) + 8px)', zIndex: 99, boxShadow: '0 8px 24px rgba(0,0,0,.3)' }, onclick: () => location.reload() }, 'نسخه‌ی جدید آماده است؛ برای اعمال لمس کن');
+  document.body.append(b);
 }
 
 async function showLock() {
@@ -108,7 +122,7 @@ async function render(fromStore = false) {
   if (fromStore) window.scrollTo(0, y); else window.scrollTo(0, 0);
   lastKey = key;
   document.querySelectorAll('.tab').forEach((t) => t.toggleAttribute('aria-current', false));
-  const tabId = r.name === 'account' || r.name === 'estate' ? 'accounts' : r.name === 'annual' || r.name === 'budget' ? 'report' : r.name;
+  const tabId = r.name === 'account' ? 'accounts' : r.name === 'estate' || r.name === 'holding' || r.name === 'cashflow' ? 'portfolio' : r.name === 'annual' || r.name === 'budget' ? 'report' : r.name;
   const cur = document.querySelector(`.tab[data-tab="${tabId}"]`); if (cur) cur.setAttribute('aria-current', 'page');
 }
 async function renderScreen(main, r) {

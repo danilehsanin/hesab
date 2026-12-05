@@ -167,3 +167,18 @@ test('migration is idempotent and a v2 backup of new deals passes through untouc
   const b = { reProjects: [{ id: 'b1', dealType: 'brokerage', status: 'lead', partners: [], currency: 'IRT', name: 'x' }] };
   assert.deepEqual(migrateDealsV2(b).reProjects[0], b.reProjects[0]);
 });
+
+test('bank accounts: optional bank key validated; overhead is a deal cost category', async () => {
+  const { createStore } = await import('../../src/core/store.js');
+  const { createMemoryBackend } = await import('../../src/core/db.js');
+  const { BANKS, bankName } = await import('../../src/core/banks.js');
+  const { COST_CATEGORIES, DEAL_COST_CATEGORIES } = await import('../../src/core/realestate.js');
+  const S = createStore({ backend: createMemoryBackend(), iterations: 1000 });
+  await S.setupPin('123456');
+  const a = await S.createAccount({ name: 'بانک ملی', kind: 'bank', currency: 'IRT', bank: 'melli' }, 500, '2026-12-01');
+  assert.equal(a.bank, 'melli');
+  assert.equal(bankName('melli'), 'بانک ملی');
+  await assert.rejects(() => S.put('accounts', { id: a.id, bank: 'nope' }), /بانک/);
+  assert.ok(Object.keys(BANKS).length >= 25);
+  assert.ok(COST_CATEGORIES.overhead && DEAL_COST_CATEGORIES.includes('overhead'));
+});

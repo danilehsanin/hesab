@@ -11,6 +11,7 @@ import * as C from './crypto.js';
 import { createIdbBackend, createMemoryBackend } from './db.js';
 import { defaultCategories } from './seed.js';
 import { migrate } from './migrations.js';
+import { BANKS } from './banks.js';
 import { dueRecurring } from './recurring.js';
 import { todayIso } from './jalali.js';
 import { RE_KINDS, RE_HARD_DELETE, validateRe } from './realestate.js';
@@ -105,6 +106,7 @@ export function createStore({ backend, iterations = C.KDF_ITERATIONS, now = () =
       if (a.personId && !exists('people', a.personId)) fail('personId', 'شخص پیدا نشد');
       if (a.dueDate) needDate(a, 'dueDate');
       if (a.sourceId && !exists('sources', a.sourceId)) fail('sourceId', 'منبع پیدا نشد');
+      if (a.bank != null && !BANKS[a.bank]) fail('bank', 'بانک نامعتبر است');
     },
     transactions(t) { needDate(t, 'date'); validateTx(t); },
     valuations(v) {

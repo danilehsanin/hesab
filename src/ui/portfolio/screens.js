@@ -82,10 +82,13 @@ export const portfolioScreen = {
   id: 'portfolio', title: 'پرتفوی',
   render(c, ctx) {
     injectCss();
-    c.append(topbar(ctx, 'پرتفوی سرمایه‌گذاری', { onAdd: () => ctx.navigate('accounts'), addLabel: 'دارایی تازه' }));
+    c.append(topbar(ctx, 'پرتفوی سرمایه‌گذاری', { onAdd: () => ctx.navigate('accounts?new=1&kind=investment'), addLabel: 'دارایی تازه' }));
     try { renderPortfolio(c, ctx); } catch (e) { errorBox(c, e); }
   },
 };
+
+const estateRow = (ctx) => h('div', { class: 'list' }, h('button', { class: 'row', onclick: () => ctx.navigate('estate') }, h('div', { class: 'ico gold' }, icon('property')),
+  h('div', { class: 'main' }, h('div', { class: 't' }, 'فایل‌های املاک (خرید و فروش و واسطه‌گری)'), h('div', { class: 's' }, 'سود هر فایل، سهم شرکا، کمیسیون')), icon('chevron')));
 
 function renderPortfolio(c, ctx) {
   const today = ctx.today(), snap = ctx.snap();
@@ -94,11 +97,12 @@ function renderPortfolio(c, ctx) {
   const al = allocation(snap, today, { targets });
   const T = p.totals.toman, U = p.totals.usd;
   if (!p.holdings.length) {
-    c.append(h('div', { class: 'card empty' },
-      h('p', null, 'هر دارایی سرمایه‌گذاری (سهم شرکت، صندوق، طلا، ارز، رمزارز، ملک) را در «حساب‌ها» بساز تا اینجا با بازده و ترکیب دارایی دیده شود.'),
-      h('button', { class: 'btn primary', onclick: () => ctx.navigate('accounts') }, 'رفتن به حساب‌ها')));
+    c.append(estateRow(ctx), h('div', { class: 'card empty' },
+      h('p', null, 'هر دارایی سرمایه‌گذاری (سهم شرکت، طلا، ارز دیجیتال، ملک، صندوق) را اینجا بساز تا با بازده و ترکیب دارایی دیده شود.'),
+      h('button', { class: 'btn primary', onclick: () => ctx.navigate('accounts?new=1&kind=investment') }, 'ساخت اولین دارایی')));
     return;
   }
+  c.append(estateRow(ctx));
   c.append(h('section', { class: 'pf-hero' },
     h('div', { class: 'label' }, 'ارزش پرتفوی امروز'),
     h('div', { class: 'big num sens' }, formatNumber(T.value), h('small', null, 'تومان')),

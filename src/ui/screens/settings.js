@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { APP_VERSION, BUILT_AT } from '../../core/version.js';
 import { icon } from '../icons.js';
 import { date as fdate, fa } from '../fmt.js';
 import { openSheet, toast, confirmSheet } from '../components/sheet.js';
@@ -17,6 +18,17 @@ export const settingsScreen = {
     c.append(h('div', { class: 'topbar' }, h('button', { class: 'icon-btn back-btn', 'aria-label': 'بازگشت', onclick: () => ctx.back('home') }, icon('back')), h('h1', { style: { flex: 1 } }, 'تنظیمات')));
     if (ctx.mode === 'demo') c.append(h('div', { class: 'alert info' }, icon('shield'), h('div', { class: 'main' }, h('b', null, 'نسخه‌ی نمایشی'), 'بکاپ و رمزگذاری در نسخه‌ی اصلی فعال است.')));
 
+    c.append(h('div', { class: 'card flat' },
+      h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'نسخه‌ی اپ'), h('b', { class: 'num', dir: 'ltr' }, APP_VERSION)),
+      BUILT_AT && h('div', { class: 'kv' }, h('span', { class: 'muted' }, 'ساخته‌شده'), h('b', { class: 'num' }, fdate(BUILT_AT.slice(0, 10)))),
+      h('button', { class: 'btn sm', style: { marginTop: '8px' }, onclick: async () => {
+        // Force-refresh the app files only (data in IndexedDB is not touched).
+        try {
+          for (const r of await (navigator.serviceWorker?.getRegistrations?.() || [])) await r.unregister();
+          for (const k of await (globalThis.caches?.keys?.() || [])) await caches.delete(k);
+        } catch {}
+        location.reload();
+      } }, 'به‌روزرسانی اجباری اپ (داده‌ها دست‌نخورده)')));
     c.append(h('div', { class: 'section-title' }, 'بکاپ'));
     c.append(h('div', { class: 'list' },
       row('download', 'گرفتن بکاپ رمزگذاری‌شده', days === null ? 'هنوز بکاپی گرفته نشده' : 'آخرین بکاپ: ' + fdate(s.lastBackupAt.slice(0, 10)) + (days > 7 ? ` (${fa(days)} روز پیش)` : ''), () => doBackup(ctx),
