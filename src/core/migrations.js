@@ -3,9 +3,10 @@
 // store.js keeps an encrypted copy of the pre-migration data in meta 'preMigration' before applying.
 // After Danil has entered real data, any schema change needs his approval (DECISIONS T3).
 import { SCHEMA_VERSION } from './contracts.js';
+import { migrateDealsV2 } from './realestate.js';
 
 export const MIGRATIONS = {
-  // 1: (snap) => ({ ...snap, ... }),   // example: migrate_1_to_2
+  1: migrateDealsV2,   // 2026-12-05: real-estate projects -> deals (dealType, new statuses, solo = me 100%)
 };
 
 /** Migrate a snapshot from version `from` to `to`. Throws if a step is missing or `from` is newer than this app. */

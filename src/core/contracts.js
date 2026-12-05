@@ -2,7 +2,7 @@
 // Owned by stage 0. Change only via DECISIONS.md (add a dated entry) — all three threads depend on it.
 // JSDoc typedefs + enums only. No logic here.
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;   // 2 = real-estate deals (DECISIONS 2026-12-05 v4)
 
 /** Entity collections ("kinds") held by the store. */
 export const KINDS = ['accounts', 'categories', 'sources', 'people', 'transactions', 'valuations', 'rates', 'recurring', 'currencies'];
